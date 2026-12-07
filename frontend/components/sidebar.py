@@ -25,14 +25,14 @@ def render_sidebar_branding() -> None:
             <div class="sidebar-brand" style="display: flex; align-items: center; gap: 10px; margin-bottom: 0.5rem;">
                 <span class="brand-icon" style="font-size: 2rem;">🛡️</span>
                 <div>
-                    <h2 style="margin: 0; font-size: 1.35rem; font-weight: 700;">AI Security</h2>
+                    <h2 style="margin: 0; font-size: 1.35rem; font-weight: 700;">Model Security</h2>
                     <span class="brand-subtitle" style="font-size: 0.72rem; letter-spacing: 1px; font-weight: 700;">ROBUSTNESS PLATFORM</span>
                 </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
-        st.caption("Adversarial Robustness & AI Security Assessment")
+        st.caption("Model Robustness & Security Assessment")
 
 
 def render_sidebar_session() -> None:
@@ -100,8 +100,9 @@ def render_sidebar_session() -> None:
             ("defense_config", "4. Defense & Hardening", atk_res is not None),
             ("defense_results", "5. Defense Results", def_res is not None),
             ("report", "6. Reports", atk_res is not None),
-            ("history", "7. Assessment History", True),
-            ("comparison", "8. Compare Assessments", True),
+            ("analysis", "Analysis", True),
+            ("history", "Assessment History", True),
+            ("comparison", "Compare Assessments", True),
         ]
 
         for s_id, s_label, is_unlocked in pipeline_stages:
@@ -139,7 +140,7 @@ def render_sidebar_session() -> None:
         st.markdown(
             """
             <div class="sidebar-version" style="margin-top: 1rem; font-size: 0.78rem;">
-                AI Security Platform v0.1.0 • Pipeline Mode
+                Model Security Platform v0.1.0 • Pipeline Mode
             </div>
             """,
             unsafe_allow_html=True,

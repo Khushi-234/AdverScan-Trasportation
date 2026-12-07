@@ -405,7 +405,10 @@ def load_model_and_dataset(
             or "Classification"
         ).capitalize(),
         "Input Shape": telemetry["input_shape"],
+        "Classes": str(telemetry["num_classes"]),
         "Total Classes": str(telemetry["num_classes"]),
+        "Total Parameters": total_params,
+        "Trainable Parameters": trainable_params,
         "Device": device_name,
         "Gradient Access": gradient_access,
     }

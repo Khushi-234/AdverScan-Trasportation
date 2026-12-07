@@ -194,23 +194,47 @@ hr {
 
 .modern-card {
     background: var(--card-bg) !important;
-    border: 1.5px solid var(--border-color) !important;
-    border-radius: 14px;
-    padding: 1.35rem 1.5rem;
-    box-shadow: var(--card-shadow);
-    transition: transform 0.2s ease,
-        border-color 0.2s ease,
-        box-shadow 0.2s ease;
-    margin-bottom: 1.1rem;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 18px;
+    padding: 1.1rem 1.3rem;
+    box-shadow: var(--card-rim, inset 0 1px 0 rgba(255, 255, 255, 0.08)), var(--card-shadow);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.22s ease,
+        box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    margin-bottom: 0.85rem;
     color: var(--text-primary) !important;
     position: relative;
     overflow: hidden;
+    --card-orb-color: rgba(14, 165, 233, 0.14);
+}
+
+.modern-card > * {
+    position: relative;
+    z-index: 1;
+}
+
+.modern-card::after {
+    content: "";
+    position: absolute;
+    top: -32px;
+    right: -32px;
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, var(--card-orb-color), transparent 72%);
+    pointer-events: none;
+    z-index: 0;
+    transition: transform 0.25s ease, opacity 0.25s ease;
 }
 
 .modern-card:hover {
-    transform: translateY(-2px);
+    transform: translateY(-4px);
     border-color: var(--border-focus) !important;
     box-shadow: var(--card-shadow-hover);
+}
+
+.modern-card:hover::after {
+    transform: scale(1.12);
 }
 
 .modern-card h2,
@@ -229,6 +253,7 @@ hr {
     border-top: 4px solid var(--accent-cyan) !important;
     background: var(--card-accent-cyan-bg, var(--card-bg)) !important;
     box-shadow: var(--card-accent-cyan-shadow, var(--card-shadow)) !important;
+    --card-orb-color: rgba(34, 211, 238, 0.22);
 }
 
 .card-accent-cyan:hover {
@@ -240,6 +265,7 @@ hr {
     border-top: 4px solid var(--accent-emerald) !important;
     background: var(--card-accent-emerald-bg, var(--card-bg)) !important;
     box-shadow: var(--card-accent-emerald-shadow, var(--card-shadow)) !important;
+    --card-orb-color: rgba(52, 211, 153, 0.22);
 }
 
 .card-accent-emerald:hover {
@@ -251,6 +277,7 @@ hr {
     border-top: 4px solid var(--accent-violet) !important;
     background: var(--card-accent-violet-bg, var(--card-bg)) !important;
     box-shadow: var(--card-accent-violet-shadow, var(--card-shadow)) !important;
+    --card-orb-color: rgba(167, 139, 250, 0.24);
 }
 
 .card-accent-violet:hover {
@@ -262,6 +289,7 @@ hr {
     border-top: 4px solid var(--accent-amber) !important;
     background: var(--card-accent-amber-bg, var(--card-bg)) !important;
     box-shadow: var(--card-accent-amber-shadow, var(--card-shadow)) !important;
+    --card-orb-color: rgba(251, 191, 36, 0.22);
 }
 
 .card-accent-amber:hover {
@@ -273,6 +301,7 @@ hr {
     border-top: 4px solid var(--accent-rose) !important;
     background: var(--card-accent-rose-bg, var(--card-bg)) !important;
     box-shadow: var(--card-accent-rose-shadow, var(--card-shadow)) !important;
+    --card-orb-color: rgba(251, 113, 133, 0.22);
 }
 
 .card-accent-rose:hover {
@@ -284,6 +313,7 @@ hr {
     border-top: 4px solid var(--accent-indigo) !important;
     background: var(--card-accent-indigo-bg, var(--card-bg)) !important;
     box-shadow: var(--card-accent-indigo-shadow, var(--card-shadow)) !important;
+    --card-orb-color: rgba(129, 140, 248, 0.22);
 }
 
 .card-accent-indigo:hover {
@@ -563,6 +593,162 @@ div[data-testid="stMetricLabel"] {
     border: 1px solid var(--badge-violet-border) !important;
 }
 
+.risk-badge,
+.info-badge,
+.oval-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.38rem 0.9rem;
+    border-radius: 9999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.25;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    white-space: nowrap;
+}
+
+.risk-critical,
+.risk-high {
+    background: var(--badge-rose-bg) !important;
+    color: var(--badge-rose-text) !important;
+    border: 1px solid var(--badge-rose-border) !important;
+}
+
+.risk-medium {
+    background: var(--badge-amber-bg) !important;
+    color: var(--badge-amber-text) !important;
+    border: 1px solid var(--badge-amber-border) !important;
+}
+
+.risk-low {
+    background: var(--badge-emerald-bg) !important;
+    color: var(--badge-emerald-text) !important;
+    border: 1px solid var(--badge-emerald-border) !important;
+}
+
+.info-badge {
+    background: var(--badge-cyan-bg) !important;
+    color: var(--badge-cyan-text) !important;
+    border: 1px solid var(--badge-cyan-border) !important;
+}
+
+.oval-pill-violet {
+    background: var(--badge-violet-bg) !important;
+    color: var(--badge-violet-text) !important;
+    border: 1px solid var(--badge-violet-border) !important;
+}
+
+.oval-pill-rose {
+    background: var(--badge-rose-bg) !important;
+    color: var(--badge-rose-text) !important;
+    border: 1px solid var(--badge-rose-border) !important;
+}
+
+.oval-pill-amber {
+    background: var(--badge-amber-bg) !important;
+    color: var(--badge-amber-text) !important;
+    border: 1px solid var(--badge-amber-border) !important;
+}
+
+.oval-pill-emerald {
+    background: var(--badge-emerald-bg) !important;
+    color: var(--badge-emerald-text) !important;
+    border: 1px solid var(--badge-emerald-border) !important;
+}
+
+.oval-pill-cyan {
+    background: var(--badge-cyan-bg) !important;
+    color: var(--badge-cyan-text) !important;
+    border: 1px solid var(--badge-cyan-border) !important;
+}
+
+/* Floating Context Metric Tiles (pipeline-pill style) */
+.context-metric-grid {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    align-items: stretch;
+}
+
+.context-metric-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 122px;
+    padding: 0.6rem 1.1rem;
+    border-radius: 14px;
+    text-align: center;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    box-shadow: var(--card-rim, inset 0 1px 0 rgba(255, 255, 255, 0.08)), 0 6px 18px -4px rgba(0, 0, 0, 0.25);
+}
+
+.context-metric-tile:hover {
+    transform: translateY(-2px);
+}
+
+.context-metric-tile .tile-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-primary) !important;
+    letter-spacing: 0.01em;
+    line-height: 1.25;
+}
+
+.context-metric-tile .tile-value {
+    font-size: 0.92rem;
+    font-weight: 800;
+    margin-top: 0.2rem;
+    line-height: 1.2;
+}
+
+.tile-emerald {
+    background: var(--badge-emerald-bg) !important;
+    border: 1.5px solid var(--accent-emerald) !important;
+    box-shadow: 0 6px 18px -4px rgba(16, 185, 129, 0.24) !important;
+}
+.tile-emerald .tile-value {
+    color: var(--badge-emerald-text) !important;
+}
+
+.tile-amber {
+    background: var(--badge-amber-bg) !important;
+    border: 1.5px solid var(--accent-amber) !important;
+    box-shadow: 0 6px 18px -4px rgba(245, 158, 11, 0.24) !important;
+}
+.tile-amber .tile-value {
+    color: var(--badge-amber-text) !important;
+}
+
+.tile-rose {
+    background: var(--badge-rose-bg) !important;
+    border: 1.5px solid var(--accent-rose) !important;
+    box-shadow: 0 6px 18px -4px rgba(244, 63, 94, 0.24) !important;
+}
+.tile-rose .tile-value {
+    color: var(--badge-rose-text) !important;
+}
+
+.tile-violet {
+    background: var(--badge-violet-bg) !important;
+    border: 1.5px solid var(--accent-violet) !important;
+    box-shadow: 0 6px 18px -4px rgba(139, 92, 246, 0.24) !important;
+}
+.tile-violet .tile-value {
+    color: var(--badge-violet-text) !important;
+}
+
+.tile-cyan {
+    background: var(--badge-cyan-bg) !important;
+    border: 1.5px solid var(--accent-cyan) !important;
+    box-shadow: 0 6px 18px -4px rgba(6, 182, 212, 0.24) !important;
+}
+.tile-cyan .tile-value {
+    color: var(--badge-cyan-text) !important;
+}
+
 /* ============================================================
    11. INPUTS AND TEXT AREAS
    ============================================================ */
@@ -781,18 +967,156 @@ div[data-testid="stAlert"] p {
    ============================================================ */
 
 div[data-testid="stExpander"] {
-    background: var(--card-bg) !important;
-    border: 1px solid var(--border-color) !important;
-    border-radius: 8px !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin-bottom: 0.65rem !important;
+}
+
+div[data-testid="stExpander"] details {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 12px !important;
 }
 
 div[data-testid="stExpander"] details summary {
-    background: var(--card-bg-hover) !important;
+    background: var(--card-bg) !important;
     color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+    border-left: 4px solid var(--accent-color) !important;
+    border-radius: 12px !important;
+    padding: 0.9rem 1.2rem !important;
+    box-shadow: var(--card-rim, inset 0 1px 0 rgba(255, 255, 255, 0.06)), 0 4px 14px -4px rgba(0, 0, 0, 0.18) !important;
+    transition: background 0.18s ease, border-color 0.18s ease, border-radius 0.15s ease !important;
+    list-style: none !important;
 }
 
-div[data-testid="stExpander"] details summary p {
+div[data-testid="stExpander"] details summary:hover {
+    background: var(--card-bg-hover) !important;
+    border-color: var(--border-focus) !important;
+    border-left-color: var(--accent-hover, var(--accent-color)) !important;
+}
+
+div[data-testid="stExpander"] details summary > span {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    gap: 0.75rem !important;
+}
+
+div[data-testid="stExpander"] details summary > span > div {
+    order: 1 !important;
+    flex: 1 1 auto !important;
+}
+
+div[data-testid="stExpander"] details summary > span > span[data-testid="stIconMaterial"],
+div[data-testid="stExpander"] details summary > span > svg,
+div[data-testid="stExpander"] details summary > span > span:first-child:has(svg) {
+    order: 2 !important;
+    margin-left: auto !important;
+    flex-shrink: 0 !important;
+}
+
+div[data-testid="stExpander"] details summary p,
+div[data-testid="stExpander"] details summary [data-testid="stMarkdownContainer"] p,
+div[data-testid="stExpander"] details summary [data-testid="stMarkdownContainer"] strong {
     color: var(--text-primary) !important;
+    font-size: 1.22rem !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.015em !important;
+    line-height: 1.35 !important;
+    margin: 0 !important;
+}
+
+div[data-testid="stExpander"] details summary span[data-testid="stIconMaterial"] {
+    font-size: 1.5rem !important;
+    color: var(--accent-color) !important;
+}
+
+/* Analysis & Report Floating Cyber Chart Cards */
+[class*="st-key-"][class*="_card_1"],
+[class*="st-key-"][class*="_card_2"],
+[class*="st-key-"][class*="_card_3"],
+[class*="st-key-"][class*="_card_4"],
+[class*="st-key-"][class*="_card_5"] {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 18px !important;
+    padding: 1.25rem 1.4rem !important;
+    box-shadow: var(--card-rim, inset 0 1px 0 rgba(255, 255, 255, 0.08)), var(--card-shadow) !important;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease !important;
+    margin-bottom: 1.15rem !important;
+}
+
+[class*="st-key-"][class*="_card_1"] {
+    border-top: 4px solid var(--accent-cyan) !important;
+    background: var(--card-accent-cyan-bg, var(--card-bg)) !important;
+}
+
+[class*="st-key-"][class*="_card_2"] {
+    border-top: 4px solid var(--accent-emerald) !important;
+    background: var(--card-accent-emerald-bg, var(--card-bg)) !important;
+}
+
+[class*="st-key-"][class*="_card_3"] {
+    border-top: 4px solid var(--accent-violet) !important;
+    background: var(--card-accent-violet-bg, var(--card-bg)) !important;
+}
+
+[class*="st-key-"][class*="_card_4"] {
+    border-top: 4px solid var(--accent-amber, #f59e0b) !important;
+    background: var(--card-accent-cyan-bg, var(--card-bg)) !important;
+}
+
+[class*="st-key-"][class*="_card_5"] {
+    border-top: 4px solid var(--accent-cyan) !important;
+    background: var(--card-accent-violet-bg, var(--card-bg)) !important;
+}
+
+[class*="st-key-"][class*="_card_1"]:hover,
+[class*="st-key-"][class*="_card_2"]:hover,
+[class*="st-key-"][class*="_card_3"]:hover,
+[class*="st-key-"][class*="_card_4"]:hover,
+[class*="st-key-"][class*="_card_5"]:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--card-shadow-hover) !important;
+}
+
+div[data-testid="stExpander"] details:not([open]) > [data-testid="stExpanderDetails"] {
+    display: none !important;
+}
+
+div[data-testid="stExpander"] details[open] summary {
+    background: var(--card-bg-hover) !important;
+    border-radius: 12px 12px 0 0 !important;
+    border-color: var(--border-color) !important;
+    box-shadow: none !important;
+}
+
+div[data-testid="stExpander"] details[open] > [data-testid="stExpanderDetails"] {
+    display: block !important;
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-top: none !important;
+    border-radius: 0 0 12px 12px !important;
+    padding: 1.2rem 1.4rem !important;
+    box-shadow: var(--card-shadow) !important;
+    font-size: 0.98rem !important;
+}
+
+div[data-testid="stExpander"] details[open] > [data-testid="stExpanderDetails"] p,
+div[data-testid="stExpander"] details[open] > [data-testid="stExpanderDetails"] li,
+div[data-testid="stExpander"] details[open] > [data-testid="stExpanderDetails"] .param-explainer {
+    font-size: 0.97rem !important;
+    line-height: 1.65 !important;
+}
+
+div[data-testid="stExpander"] details[open] > [data-testid="stExpanderDetails"] table th,
+div[data-testid="stExpander"] details[open] > [data-testid="stExpanderDetails"] table td {
+    font-size: 0.92rem !important;
+    padding: 0.8rem 1rem !important;
 }
 
 /* ============================================================

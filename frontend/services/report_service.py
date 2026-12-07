@@ -50,10 +50,10 @@ def generate_security_report(
         "domain": domain,
         "framework": model_metadata.get("Framework", "PyTorch"),
         "model_architecture": model_metadata.get("Architecture") or model_metadata.get("model_architecture", "Neural Network"),
-        "total_parameters": model_metadata.get("Total Parameters") or model_metadata.get("total_parameters", 0),
-        "trainable_parameters": model_metadata.get("Trainable Parameters") or model_metadata.get("trainable_parameters", 0),
+        "total_parameters": model_metadata.get("Total Parameters") or model_metadata.get("total_parameters") or 0,
+        "trainable_parameters": model_metadata.get("Trainable Parameters") or model_metadata.get("trainable_parameters") or 0,
         "input_shape": model_metadata.get("Input Shape") or model_metadata.get("input_shape", "[B, C, H, W]"),
-        "num_classes": model_metadata.get("Classes") or model_metadata.get("num_classes", 10),
+        "num_classes": model_metadata.get("Classes") or model_metadata.get("Total Classes") or model_metadata.get("num_classes", 10),
     }
 
     # 2. Format Dataset Info (M2)
@@ -261,6 +261,7 @@ def generate_security_report(
                 }
                 for att in defense_result.get("candidate_attempts", [])
             ],
+            "candidate_metrics": defense_result.get("candidate_metrics", []),
             "recommendations": defense_result.get("recommendations", []),
         }
 
@@ -308,29 +309,29 @@ def generate_security_report(
     # 7. Execution Summary (M9)
     exec_modules = [
         ModuleExecutionRecord(
-            module_id="M1_ingestion",
-            module_name="M1 MODEL INGESTION",
+            module_id="ingestion",
+            module_name="MODEL INGESTION",
             status="SUCCESS",
             elapsed_seconds=0.05,
             metrics={"model_name": m_info["model_name"], "framework": m_info["framework"]},
         ),
         ModuleExecutionRecord(
-            module_id="M2_evaluation",
-            module_name="M2 BASELINE EVALUATION",
+            module_id="evaluation",
+            module_name="BASELINE EVALUATION",
             status="SUCCESS",
             elapsed_seconds=0.10,
             metrics={"accuracy": b_perf["accuracy"]},
         ),
         ModuleExecutionRecord(
-            module_id="M3_attack",
-            module_name=f"M3 ATTACK EXECUTION ({atk_id.upper()})",
+            module_id="attack",
+            module_name=f"ATTACK EXECUTION ({atk_id.upper()})",
             status="SUCCESS",
             elapsed_seconds=float(attack_result.get("execution_time", 1.0)),
             metrics={"attack": atk_id, "samples": d_config["total_samples"]},
         ),
         ModuleExecutionRecord(
-            module_id="M5_scoring",
-            module_name="M5 VULNERABILITY SCORING",
+            module_id="scoring",
+            module_name="VULNERABILITY SCORING",
             status="SUCCESS",
             elapsed_seconds=0.05,
             metrics={"vulnerability_score": vuln_score, "risk_level": risk_lvl},
@@ -340,8 +341,8 @@ def generate_security_report(
     if resolved_xai:
         exec_modules.append(
             ModuleExecutionRecord(
-                module_id="M6_xai",
-                module_name="M6 EXPLAINABILITY (XAI)",
+                module_id="xai",
+                module_name="EXPLAINABILITY (XAI)",
                 status="SUCCESS",
                 elapsed_seconds=0.20,
                 metrics={"technique": resolved_xai.get("technique", "attribution")},
@@ -350,19 +351,19 @@ def generate_security_report(
     if defense_result:
         exec_modules.append(
             ModuleExecutionRecord(
-                module_id="M7_hardening",
-                module_name="M7 MODEL HARDENING",
+                module_id="hardening",
+                module_name="MODEL HARDENING",
                 status=defense_result.get("status", "SUCCESS"),
-                elapsed_seconds=float(defense_result.get("execution_time", 0.5)),
+                elapsed_seconds=float(defense_result.get("execution_time_seconds") or defense_result.get("execution_time") or 0.5),
                 metrics={"selected_defense": defense_result.get("selected_defense", "none")},
             )
         )
         exec_modules.append(
             ModuleExecutionRecord(
-                module_id="M8_retest",
-                module_name="M8 RETEST & VALIDATION",
+                module_id="retest",
+                module_name="RETEST & VALIDATION",
                 status=defense_result.get("status", "SUCCESS"),
-                elapsed_seconds=float(defense_result.get("retest_execution_time", 0.5)),
+                elapsed_seconds=float(defense_result.get("retest_execution_time") or defense_result.get("execution_time_seconds") or 0.5),
                 metrics={"defense_effectiveness": defense_result.get("defense_effectiveness", "unknown")},
             )
         )

@@ -435,6 +435,22 @@ def render_assessment_detail_drawer(scan_id: str) -> None:
         if not defenses:
             st.info("No defenses applied for this assessment.")
         else:
+            try:
+                from frontend.components.analysis_view import (
+                    extract_analysis_data_from_scan,
+                    render_evaluated_defenses_table,
+                )
+
+                cand_rows, _ = extract_analysis_data_from_scan(detail.get("scan_id", ""))
+                if cand_rows:
+                    render_evaluated_defenses_table(
+                        cand_rows,
+                        title=f"All Evaluated Defenses ({len(cand_rows)} record(s))",
+                    )
+                    st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
+            except Exception:
+                pass
+
             for d in defenses:
                 raw_name = d.get("defense_name", "defense")
                 formatted_name = raw_name.replace("_", " ").title()
@@ -582,12 +598,11 @@ def render_assessment_detail_drawer(scan_id: str) -> None:
 
     with tab_report:
         reports = detail.get("reports", [])
+        scan_id = detail.get("scan_id", "SCAN-UNKNOWN")
+        repo = get_storage_repository()
         if not reports:
             st.info("No compiled report generated for this scan.")
         else:
-            scan_id = detail.get("scan_id", "SCAN-UNKNOWN")
-            repo = get_storage_repository()
-
             st.markdown("#### 📄 Certified Assessment Security Reports")
             st.caption("Retrieve or download certified security evaluation reports for this scan.")
 
@@ -726,4 +741,23 @@ def render_assessment_detail_drawer(scan_id: str) -> None:
                             st.caption("Unable to read file")
                     else:
                         st.caption("File on disk")
+
+        # 4. Defense Evaluation Analysis Table & Charts in History Report Tab
+        try:
+            from frontend.components.analysis_view import (
+                extract_analysis_data_from_scan,
+                render_analysis_charts,
+                render_evaluated_defenses_table,
+            )
+
+            hist_sid = detail.get("scan_id", "")
+            hist_rows, hist_sub = extract_analysis_data_from_scan(hist_sid)
+            if hist_rows:
+                st.markdown("---")
+                st.markdown("#### 📊 Defense Evaluation Analysis")
+                render_evaluated_defenses_table(hist_rows)
+                st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
+                render_analysis_charts(hist_rows, hist_sub, key_prefix=f"hist_rep_{hist_sid}")
+        except Exception:
+            pass
 

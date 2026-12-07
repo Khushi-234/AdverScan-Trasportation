@@ -29,7 +29,7 @@ import streamlit as st
 
 # Configure page metadata
 st.set_page_config(
-    page_title="AI Robustness & Security Assessment",
+    page_title="Model Robustness & Security Assessment",
     page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -39,6 +39,13 @@ from frontend.components.sidebar import (
     render_sidebar,
     render_sidebar_branding,
     render_sidebar_session,
+)
+from frontend.components.analysis_view import (
+    extract_analysis_data_from_scan,
+    extract_analysis_data_from_session,
+    render_analysis_charts,
+    render_analysis_view,
+    render_evaluated_defenses_table,
 )
 from frontend.components.history_view import render_history_view
 from frontend.components.comparison_view import render_comparison_view
@@ -183,7 +190,7 @@ if stage == "dashboard":
             <div style="display: flex; align-items: center; gap: 16px;">
                 <span style="font-size: 3rem;">🛡️</span>
                 <div>
-                    <h1 style="margin: 0; font-size: 2.2rem; font-weight: 700;">AI Security & Robustness Platform</h1>
+                    <h1 style="margin: 0; font-size: 2.2rem; font-weight: 700;">Model Robustness & Security Platform</h1>
                     <p style="margin: 0.5rem 0 0 0; font-size: 1.05rem;">
                         Automated End-to-End Adversarial Robustness and Security Assessment Platform.
                     </p>
@@ -202,7 +209,7 @@ if stage == "dashboard":
             The platform coordinates a systematic, step-by-step security assessment lifecycle for **Image (Computer Vision)** models:
 
             1. **Model Ingestion & Introspection**: Load pre-trained image classification models (ViT, ResNet, CNNs) with automated weight introspection and dataset resolution.
-            2. **Attack Discovery & Threat Formulation**: Dynamically discover compatible image attacks from the verified backend catalog with guided hyperparameter configuration.
+            2. **Attack Selection & Threat Formulation**: Dynamically select compatible image attacks from the verified backend catalog with guided hyperparameter configuration.
             3. **Adversarial Perturbation Execution**: Execute gradient-based pixel-space attacks within mathematical bounds with real-time progress tracking.
             4. **Comprehensive Telemetry & Distortion Overview**: Evaluate model degradation, accuracy drop, confidence shifts, and exact perturbation norms ($L_\\infty, L_2, L_0, \\text{MAE}$).
             """)
@@ -725,7 +732,7 @@ elif stage == "ingestion":
 
         st.markdown("<div style='height: 15px;'></div>", unsafe_allow_html=True)
         if st.button(
-            "Proceed to Attack Discovery & Configuration →",
+            "Proceed to Attack Selection & Configuration →",
             type="primary",
             use_container_width=True,
         ):
@@ -734,10 +741,10 @@ elif stage == "ingestion":
 
 
 # ==============================================================================
-# STAGE 3: ATTACK DISCOVERY & CONFIGURATION
+# STAGE 3: ATTACK SELECTION & CONFIGURATION
 # ==============================================================================
 elif stage == "attack_config":
-    st.markdown("## ⚡ Attack Discovery & Configuration")
+    st.markdown("## ⚡ Attack Selection & Configuration")
     st.caption(
         "Step 2 of 3 • Select and configure verified backend attacks compatible with model architecture"
     )
@@ -1620,7 +1627,7 @@ elif stage == "attack_config":
 
             atk_prog.progress(
                 90,
-                text="Executing M5 Vulnerability Engine assessment & multi-vector scoring...",
+                text="Executing Vulnerability Engine assessment & multi-vector scoring...",
             )
             time.sleep(0.08)
 
@@ -1794,7 +1801,53 @@ elif stage == "attack_results":
     vuln_score = float(_raw_score) if _raw_score is not None else 0.0
     risk_level = str(vuln_res.get("risk_level", result.get("risk_level", "LOW"))).upper()
 
-    # 1. 4 Primary Top-line Modern Stat Cards
+    # 0. Attack Telemetry & Hyperparameters (Top Dropdown)
+    params_used = result.get("parameters_used") or result.get("parameters") or {}
+    is_targeted_run = bool(params_used.get("targeted", False) or result.get("is_targeted", False))
+    tgt_lbl = params_used.get("target_label", result.get("target_label"))
+    tgt_display = f"True (Target Class: {tgt_lbl})" if is_targeted_run and tgt_lbl is not None else ("True" if is_targeted_run else "False (Untargeted)")
+    atk_alg_disp = str(result.get("attack_name", "N/A"))
+    eps_used_disp = float(result.get("epsilon_used", 0.0) or 0.0)
+
+    with st.expander(
+        f"**⚙️ Attack Telemetry & Hyperparameters — {atk_alg_disp} (ε={eps_used_disp:.4f} • {tot_samples} samples)**",
+        expanded=False,
+    ):
+        st.caption("Detailed runtime environment parameters matching framework evaluation scripts")
+        telemetry_rows = [
+            {
+                "Parameter": "Attack Algorithm",
+                "Value": atk_alg_disp,
+            },
+            {
+                "Parameter": "Vulnerability Score",
+                "Value": f"{vuln_score:.2f} / 100 ({risk_level})",
+            },
+            {
+                "Parameter": "Perturbation Budget (ε)",
+                "Value": f"{eps_used_disp:.4f}",
+            },
+            {"Parameter": "Clip Minimum", "Value": str(params_used.get("clip_min", "0.0"))},
+            {"Parameter": "Clip Maximum", "Value": str(params_used.get("clip_max", "1.0"))},
+            {
+                "Parameter": "Optimization Iterations",
+                "Value": str(params_used.get("num_steps", "1 (Single-step)")),
+            },
+            {"Parameter": "Step Size (α)", "Value": str(params_used.get("alpha", "N/A"))},
+            {
+                "Parameter": "Targeted Attack",
+                "Value": tgt_display,
+            },
+            {"Parameter": "Evaluated Batch Size", "Value": f"{tot_samples} samples"},
+            {"Parameter": "Clean Correct Baseline", "Value": f"{clean_correct_cnt} of {tot_samples} samples"},
+            {
+                "Parameter": "Execution Device",
+                "Value": str(active_data.get("device", "CPU")),
+            },
+        ]
+        st.table(pd.DataFrame(telemetry_rows))
+
+    # 1. 4 Primary Top-line Elevated Stat Cards
     col_r1, col_r2, col_r3, col_r4 = st.columns(4)
 
     with col_r1:
@@ -1814,13 +1867,17 @@ elif stage == "attack_results":
 
         st.markdown(
             f"""
-            <div class="modern-card card-accent-rose">
-                <div class="stat-label">{'Targeted Success Rate (ASR)' if is_targeted_run else 'Attack Success Rate (ASR)'}</div>
-                <div class="stat-value" style="color: var(--stat-val-rose);">{asr_val_str}</div>
-                <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
-                    <div style="background: #f43f5e; width: {asr_bar_pct:.1f}%; height: 100%; border-radius: 9999px;"></div>
+            <div class="modern-card card-accent-rose" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
+                <div>
+                    <div class="stat-label">{'Targeted Success Rate (ASR)' if is_targeted_run else 'Attack Success Rate (ASR)'}</div>
+                    <div class="stat-value" style="color: var(--stat-val-rose);">{asr_val_str}</div>
                 </div>
-                <div class="stat-subtext">{asr_subtext}</div>
+                <div>
+                    <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
+                        <div style="background: #f43f5e; width: {asr_bar_pct:.1f}%; height: 100%; border-radius: 9999px;"></div>
+                    </div>
+                    <div class="stat-subtext">{asr_subtext}</div>
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1830,13 +1887,17 @@ elif stage == "attack_results":
         vuln_color = "#f43f5e" if risk_level in ["CRITICAL", "HIGH"] else ("#f59e0b" if risk_level == "MEDIUM" else "#10b981")
         st.markdown(
             f"""
-            <div class="modern-card card-accent-rose">
-                <div class="stat-label">Vulnerability Score (M5)</div>
-                <div class="stat-value" style="color: {vuln_color};">{vuln_score:.1f}<span style="font-size: 1rem; color: var(--text-secondary);">/100</span></div>
-                <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
-                    <div style="background: {vuln_color}; width: {min(100.0, max(0.0, vuln_score)):.1f}%; height: 100%; border-radius: 9999px;"></div>
+            <div class="modern-card card-accent-rose" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
+                <div>
+                    <div class="stat-label">Vulnerability Score</div>
+                    <div class="stat-value" style="color: {vuln_color};">{vuln_score:.1f}<span style="font-size: 1rem; color: var(--text-secondary);">/100</span></div>
                 </div>
-                <div class="stat-subtext">Risk Severity: <strong class="risk-badge risk-{risk_level.lower()}" style="font-size: 0.72rem; padding: 2px 6px;">{risk_level}</strong></div>
+                <div>
+                    <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
+                        <div style="background: {vuln_color}; width: {min(100.0, max(0.0, vuln_score)):.1f}%; height: 100%; border-radius: 9999px;"></div>
+                    </div>
+                    <div class="stat-subtext">Risk Severity: <strong class="risk-badge risk-{risk_level.lower()}" style="font-size: 0.72rem; padding: 2px 8px;">{risk_level}</strong></div>
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1846,13 +1907,17 @@ elif stage == "attack_results":
         acc_drop_pct = min(100.0, max(0.0, abs(acc_drop_disp)))
         st.markdown(
             f"""
-            <div class="modern-card card-accent-amber">
-                <div class="stat-label">Accuracy Degradation</div>
-                <div class="stat-value" style="color: var(--stat-val-amber);">{clean_acc_disp:.1f}% → {adv_acc_disp:.1f}%</div>
-                <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
-                    <div style="background: #f59e0b; width: {acc_drop_pct:.1f}%; height: 100%; border-radius: 9999px;"></div>
+            <div class="modern-card card-accent-amber" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
+                <div>
+                    <div class="stat-label">Accuracy Degradation</div>
+                    <div class="stat-value" style="color: var(--stat-val-amber);">{clean_acc_disp:.1f}% → {adv_acc_disp:.1f}%</div>
                 </div>
-                <div class="stat-subtext">Accuracy Drop: <strong style="color: var(--stat-val-rose);">-{abs(acc_drop_disp):.1f}%</strong> (Conf: -{abs(conf_drop_disp):.1f}%)</div>
+                <div>
+                    <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
+                        <div style="background: #f59e0b; width: {acc_drop_pct:.1f}%; height: 100%; border-radius: 9999px;"></div>
+                    </div>
+                    <div class="stat-subtext">Accuracy Drop: <strong style="color: var(--stat-val-rose);">-{abs(acc_drop_disp):.1f}%</strong> (Conf: -{abs(conf_drop_disp):.1f}%)</div>
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1861,13 +1926,17 @@ elif stage == "attack_results":
     with col_r4:
         st.markdown(
             f"""
-            <div class="modern-card card-accent-cyan">
-                <div class="stat-label">Execution Telemetry</div>
-                <div class="stat-value" style="color: var(--stat-val-cyan);">{exec_time:.3f}s</div>
-                <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
-                    <div style="background: #06b6d4; width: 100%; height: 100%; border-radius: 9999px;"></div>
+            <div class="modern-card card-accent-cyan" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
+                <div>
+                    <div class="stat-label">Execution Telemetry</div>
+                    <div class="stat-value" style="color: var(--stat-val-cyan);">{exec_time:.3f}s</div>
                 </div>
-                <div class="stat-subtext">Throughput: <strong>{ms_sample:.1f} ms/sample</strong> ({tot_samples} samples)</div>
+                <div>
+                    <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
+                        <div style="background: #06b6d4; width: 100%; height: 100%; border-radius: 9999px;"></div>
+                    </div>
+                    <div class="stat-subtext">Throughput: <strong>{ms_sample:.1f} ms/sample</strong> ({tot_samples} samples)</div>
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1882,7 +1951,7 @@ elif stage == "attack_results":
         collat_pct = (collat_flips / clean_correct_cnt * 100.0) if clean_correct_cnt > 0 else 0.0
         resistant_cnt = max(0, clean_correct_cnt - tgt_hits - collat_flips)
 
-        st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
+        st.markdown("<div style='height: 6px;'></div>", unsafe_allow_html=True)
         st.markdown(
             f"""
             <div class="modern-card card-accent-violet" style="padding: 12px 16px;">
@@ -1922,19 +1991,174 @@ elif stage == "attack_results":
             unsafe_allow_html=True,
         )
 
-    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+    # 1b. Sample-by-Sample Assessment (Dropdown directly under primary stat cards)
+    comparisons = result.get("sample_comparisons", [])
+    if comparisons:
+        succ_o = int(result.get("successful_count", 0))
+        clean_correct = int(result.get("clean_correct_count", tot_samples))
+        inv_o = max(0, clean_correct - succ_o)
+        mis_o = max(0, tot_samples - clean_correct)
 
-    # Dedicated M5 Vulnerability Analysis & Metric Breakdown Section (A11, A12, A13, A14)
-    st.markdown(
-        """
-        <div class="section-banner">
-            <h3>🛡️ Module 5 — Vulnerability Analysis & Multi-Vector Scoring</h3>
-            <p>Empirical multi-vector vulnerability scoring computed directly by the backend VulnerabilityEngine</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+        if succ_o == 0 and inv_o == 0 and mis_o == 0 and len(comparisons) > 0:
+            atk_outcomes = [str(c.get("Outcome", c.get("outcome", ""))) for c in comparisons]
+            succ_o = sum(1 for o in atk_outcomes if any(k in o for k in ("Flip", "Targeted Hit", "Successful")))
+            inv_o = sum(1 for o in atk_outcomes if any(k in o for k in ("Preserved", "Invariant", "Resistant", "Clean Invariant")))
+            mis_o = sum(1 for o in atk_outcomes if any(k in o for k in ("Initial Clean Error", "Misclassified", "Error")))
 
+        with st.expander(
+            f"**🔬 Sample-by-Sample Assessment — {succ_o} Flipped • {inv_o} Resistant • {mis_o} Initial Clean Errors**",
+            expanded=False,
+        ):
+            st.caption("Comparison of clean predictions vs. adversarial predictions with confidence shifts")
+            col_o1, col_o2, col_o3 = st.columns(3)
+
+            with col_o1:
+                st.markdown(
+                    f"""
+                    <div class="modern-card card-accent-rose" style="padding: 10px 14px;">
+                        <div class="stat-label">Successful Adversarial Flips</div>
+                        <div style="font-size: 1.25rem; font-weight: 700; color: var(--stat-val-rose);">{succ_o} / {tot_samples} samples</div>
+                        <div class="stat-subtext">Susceptible to perturbation</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+            with col_o2:
+                st.markdown(
+                    f"""
+                    <div class="modern-card card-accent-emerald" style="padding: 10px 14px;">
+                        <div class="stat-label">Clean Invariant (Resistant)</div>
+                        <div style="font-size: 1.25rem; font-weight: 700; color: var(--stat-val-emerald);">{inv_o} / {tot_samples} samples</div>
+                        <div class="stat-subtext">Maintained correct prediction</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+            with col_o3:
+                st.markdown(
+                    f"""
+                    <div class="modern-card card-accent-cyan" style="padding: 10px 14px;">
+                        <div class="stat-label">Initially Misclassified</div>
+                        <div style="font-size: 1.25rem; font-weight: 700; color: var(--stat-val-cyan);">{mis_o} / {tot_samples} samples</div>
+                        <div class="stat-subtext">Excluded from ASR denominator</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+            df_comp = pd.DataFrame(comparisons)
+            display_cols = {
+                "sample_idx": "Sample #",
+                "true_label": "Ground Truth",
+                "clean_pred": "Clean Pred",
+                "clean_conf": "Clean Conf",
+                "adv_pred": "Adv Pred",
+                "adv_conf": "Adv Conf",
+                "outcome": "Assessment Outcome",
+            }
+            df_comp = df_comp.rename(columns=display_cols)
+
+            tot_eval_rows = len(df_comp)
+            outcome_col = "Assessment Outcome" if "Assessment Outcome" in df_comp.columns else ("Outcome" if "Outcome" in df_comp.columns else None)
+
+            col_ctrl1, col_ctrl2 = st.columns([2, 1])
+
+            with col_ctrl1:
+                filter_options = ["All Samples"]
+                if is_targeted_run:
+                    filter_options.extend([
+                        "Targeted Hits 🎯",
+                        "Collateral Flips ⚠️",
+                        "Clean Invariant (Resistant) ✅",
+                        "Initial Clean Errors ❌",
+                    ])
+                else:
+                    filter_options.extend([
+                        "Adversarial Flips ⚠️",
+                        "Clean Invariant (Resistant) ✅",
+                        "Initial Clean Errors ❌",
+                    ])
+
+                selected_filter = st.selectbox(
+                    "🔍 Filter Samples by Outcome",
+                    filter_options,
+                    index=0,
+                    key="atk_sample_filter",
+                )
+
+            with col_ctrl2:
+                page_size_options = [5, 10, 20, 50, "All"]
+                default_page_size_idx = 1 if tot_eval_rows > 10 else 0
+                selected_page_size = st.selectbox(
+                    "📄 Rows per Page",
+                    page_size_options,
+                    index=default_page_size_idx,
+                    key="atk_page_size",
+                )
+
+            df_filtered = df_comp.copy()
+            if outcome_col:
+                if selected_filter.startswith("Targeted Hits"):
+                    df_filtered = df_filtered[df_filtered[outcome_col].astype(str).str.contains("Targeted Hit", na=False)]
+                elif selected_filter.startswith("Collateral Flips"):
+                    df_filtered = df_filtered[df_filtered[outcome_col].astype(str).str.contains("Collateral|Untargeted", na=False)]
+                elif selected_filter.startswith("Adversarial Flips"):
+                    df_filtered = df_filtered[df_filtered[outcome_col].astype(str).str.contains("Flip|Targeted Hit", na=False)]
+                elif selected_filter.startswith("Clean Invariant"):
+                    df_filtered = df_filtered[df_filtered[outcome_col].astype(str).str.contains("Preserved|Invariant", na=False)]
+                elif selected_filter.startswith("Initial Clean Errors"):
+                    df_filtered = df_filtered[df_filtered[outcome_col].astype(str).str.contains("Initial|Error", na=False)]
+
+            filtered_count = len(df_filtered)
+
+            if selected_page_size == "All" or filtered_count <= 5:
+                page_size = max(1, filtered_count)
+                total_pages = 1
+                current_page = 1
+            else:
+                page_size = int(selected_page_size)
+                total_pages = max(1, math.ceil(filtered_count / page_size))
+                if "atk_page_idx" not in st.session_state:
+                    st.session_state["atk_page_idx"] = 1
+                if st.session_state["atk_page_idx"] > total_pages:
+                    st.session_state["atk_page_idx"] = total_pages
+                current_page = st.session_state["atk_page_idx"]
+
+            if filtered_count > 0:
+                start_row = (current_page - 1) * page_size
+                end_row = min(start_row + page_size, filtered_count)
+                df_page = df_filtered.iloc[start_row:end_row]
+
+                st.table(df_page)
+
+                if total_pages > 1:
+                    col_p1, col_p2, col_p3 = st.columns([1, 2, 1])
+                    with col_p1:
+                        if st.button("⬅️ Previous", disabled=(current_page <= 1), key="atk_prev_page", use_container_width=True):
+                            st.session_state["atk_page_idx"] = max(1, current_page - 1)
+                            st.rerun()
+                    with col_p2:
+                        st.markdown(
+                            f"""
+                            <div style="text-align: center; padding: 6px 0; font-size: 0.88rem; color: var(--text-secondary);">
+                                Page <strong>{current_page}</strong> of <strong>{total_pages}</strong> • Showing samples <strong>{start_row + 1}–{end_row}</strong> of <strong>{filtered_count}</strong>
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+                    with col_p3:
+                        if st.button("Next ➡️", disabled=(current_page >= total_pages), key="atk_next_page", use_container_width=True):
+                            st.session_state["atk_page_idx"] = min(total_pages, current_page + 1)
+                            st.rerun()
+                else:
+                    st.caption(f"Showing all {filtered_count} matching samples (of {tot_eval_rows} total evaluated).")
+            else:
+                st.info(f"No samples match the filter '{selected_filter}'.")
+    else:
+        with st.expander("**🔬 Sample-by-Sample Assessment**", expanded=False):
+            st.info("No per-sample prediction comparisons available.")
+
+    # 2. Sub-Score Elevated Cards (Module 5 banner removed per UI refinement)
     col_v1, col_v2, col_v3 = st.columns(3)
     sub_scores = (vuln_res or {}).get("sub_scores") or {}
 
@@ -1963,13 +2187,17 @@ elif stage == "attack_results":
     with col_v1:
         st.markdown(
             f"""
-            <div class="modern-card card-accent-rose">
-                <div class="stat-label">ASR Sub-Score (Weight: {w_asr:.0%})</div>
-                <div style="font-size: 1.45rem; font-weight: 700; color: var(--text-primary);">{asr_sc:.1f} <span style="font-size: 0.95rem; color: var(--text-secondary);">/ 100</span></div>
-                <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 6px; width: 100%; margin: 8px 0; overflow: hidden;">
-                    <div style="background: #f43f5e; width: {min(100.0, max(0.0, asr_sc)):.1f}%; height: 100%; border-radius: 9999px;"></div>
+            <div class="modern-card card-accent-rose" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
+                <div>
+                    <div class="stat-label">ASR Sub-Score (Weight: {w_asr:.0%})</div>
+                    <div style="font-size: 1.45rem; font-weight: 700; color: var(--text-primary);">{asr_sc:.1f} <span style="font-size: 0.95rem; color: var(--text-secondary);">/ 100</span></div>
                 </div>
-                <div class="stat-subtext">Composite Contribution: <strong style="color: var(--stat-val-rose);">+{(asr_sc * w_asr):.1f} pts</strong></div>
+                <div>
+                    <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
+                        <div style="background: #f43f5e; width: {min(100.0, max(0.0, asr_sc)):.1f}%; height: 100%; border-radius: 9999px;"></div>
+                    </div>
+                    <div class="stat-subtext">Composite Contribution: <strong style="color: var(--stat-val-rose);">+{(asr_sc * w_asr):.1f} pts</strong></div>
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1978,13 +2206,17 @@ elif stage == "attack_results":
     with col_v2:
         st.markdown(
             f"""
-            <div class="modern-card card-accent-amber">
-                <div class="stat-label">Degradation Sub-Score (Weight: {w_deg:.0%})</div>
-                <div style="font-size: 1.45rem; font-weight: 700; color: var(--text-primary);">{deg_sc:.1f} <span style="font-size: 0.95rem; color: var(--text-secondary);">/ 100</span></div>
-                <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 6px; width: 100%; margin: 8px 0; overflow: hidden;">
-                    <div style="background: #f59e0b; width: {min(100.0, max(0.0, deg_sc)):.1f}%; height: 100%; border-radius: 9999px;"></div>
+            <div class="modern-card card-accent-amber" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
+                <div>
+                    <div class="stat-label">Degradation Sub-Score (Weight: {w_deg:.0%})</div>
+                    <div style="font-size: 1.45rem; font-weight: 700; color: var(--text-primary);">{deg_sc:.1f} <span style="font-size: 0.95rem; color: var(--text-secondary);">/ 100</span></div>
                 </div>
-                <div class="stat-subtext">Composite Contribution: <strong style="color: var(--stat-val-amber);">+{(deg_sc * w_deg):.1f} pts</strong></div>
+                <div>
+                    <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
+                        <div style="background: #f59e0b; width: {min(100.0, max(0.0, deg_sc)):.1f}%; height: 100%; border-radius: 9999px;"></div>
+                    </div>
+                    <div class="stat-subtext">Composite Contribution: <strong style="color: var(--stat-val-amber);">+{(deg_sc * w_deg):.1f} pts</strong></div>
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1993,95 +2225,84 @@ elif stage == "attack_results":
     with col_v3:
         st.markdown(
             f"""
-            <div class="modern-card card-accent-violet">
-                <div class="stat-label">Stealthiness Sub-Score (Weight: {w_stl:.0%})</div>
-                <div style="font-size: 1.45rem; font-weight: 700; color: var(--text-primary);">{stl_sc:.1f} <span style="font-size: 0.95rem; color: var(--text-secondary);">/ 100</span></div>
-                <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 6px; width: 100%; margin: 8px 0; overflow: hidden;">
-                    <div style="background: #8b5cf6; width: {min(100.0, max(0.0, stl_sc)):.1f}%; height: 100%; border-radius: 9999px;"></div>
+            <div class="modern-card card-accent-violet" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
+                <div>
+                    <div class="stat-label">Stealthiness Sub-Score (Weight: {w_stl:.0%})</div>
+                    <div style="font-size: 1.45rem; font-weight: 700; color: var(--text-primary);">{stl_sc:.1f} <span style="font-size: 0.95rem; color: var(--text-secondary);">/ 100</span></div>
                 </div>
-                <div class="stat-subtext">Composite Contribution: <strong style="color: #8b5cf6;">+{(stl_sc * w_stl):.1f} pts</strong></div>
+                <div>
+                    <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
+                        <div style="background: #8b5cf6; width: {min(100.0, max(0.0, stl_sc)):.1f}%; height: 100%; border-radius: 9999px;"></div>
+                    </div>
+                    <div class="stat-subtext">Composite Contribution: <strong style="color: #8b5cf6;">+{(stl_sc * w_stl):.1f} pts</strong></div>
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
-    # Vulnerability Scoring Vectors & Empirical Telemetry Table
-    st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
-    st.markdown("##### 📋 Vulnerability Score Vectors & Empirical Telemetry")
-
+    # 2b. Vulnerability Score Vectors & Metric Calculation Dropdowns (directly below Sub-Score cards)
     metrics = result.get("perturbation_metrics") or {}
     linf_val_prev = metrics.get("linf_mean") if metrics.get("linf_mean") is not None else metrics.get("linf", 0.0)
     l2_val_prev = metrics.get("l2_mean") if metrics.get("l2_mean") is not None else metrics.get("l2", 0.0)
     linf_str = f"{_safe_float(linf_val_prev):.4f}" if metrics else "0.0000"
     l2_str = f"{_safe_float(l2_val_prev):.4f}" if metrics else "0.0000"
 
-    vuln_table_data = [
-        {
-            "Score Vector Component": "Attack Success Rate (ASR)",
-            "Empirical Metric Value": f"{asr:.1f}% flipped ({succ_cnt}/{clean_correct_cnt} clean-correct samples)",
-            "Sub-Score (/100)": f"{asr_sc:.1f}",
-            "Engine Weight": f"{w_asr:.0%}",
-            "Composite Contribution": f"+{(asr_sc * w_asr):.1f} pts",
-            "Measurement Basis": "Susceptibility of initially correct baseline inputs to adversarial manipulation",
-        },
-        {
-            "Score Vector Component": "Model Performance Degradation",
-            "Empirical Metric Value": f"Acc Drop: -{abs(acc_drop_disp):.1f}% | Conf Drop: -{abs(conf_drop_disp):.1f}%",
-            "Sub-Score (/100)": f"{deg_sc:.1f}",
-            "Engine Weight": f"{w_deg:.0%}",
-            "Composite Contribution": f"+{(deg_sc * w_deg):.1f} pts",
-            "Measurement Basis": "Empirical F1-score erosion and model confidence collapse under perturbation",
-        },
-        {
-            "Score Vector Component": "Adversarial Stealthiness",
-            "Empirical Metric Value": f"L_inf: {linf_str} | L2: {l2_str}",
-            "Sub-Score (/100)": f"{stl_sc:.1f}",
-            "Engine Weight": f"{w_stl:.0%}",
-            "Composite Contribution": f"+{(stl_sc * w_stl):.1f} pts",
-            "Measurement Basis": "Imperceptibility scaling (higher stealthiness with successful evasion amplifies threat severity)",
-        },
-        {
-            "Score Vector Component": "Composite Vulnerability Score",
-            "Empirical Metric Value": f"Risk Level: {risk_level}",
-            "Sub-Score (/100)": f"{vuln_score:.1f}",
-            "Engine Weight": "100%",
-            "Composite Contribution": f"{vuln_score:.1f} / 100",
-            "Measurement Basis": "Standardized multi-vector risk severity index evaluated by backend VulnerabilityEngine",
-        },
-    ]
-    st.table(pd.DataFrame(vuln_table_data))
+    with st.expander("**📋 Vulnerability Score Vectors & Empirical Telemetry**", expanded=False):
+        vuln_table_data = [
+            {
+                "Score Vector Component": "Attack Success Rate (ASR)",
+                "Empirical Metric Value": f"{asr:.1f}% flipped ({succ_cnt}/{clean_correct_cnt} clean-correct samples)",
+                "Sub-Score (/100)": f"{asr_sc:.1f}",
+                "Engine Weight": f"{w_asr:.0%}",
+                "Composite Contribution": f"+{(asr_sc * w_asr):.1f} pts",
+                "Measurement Basis": "Susceptibility of initially correct baseline inputs to adversarial manipulation",
+            },
+            {
+                "Score Vector Component": "Model Performance Degradation",
+                "Empirical Metric Value": f"Acc Drop: -{abs(acc_drop_disp):.1f}% | Conf Drop: -{abs(conf_drop_disp):.1f}%",
+                "Sub-Score (/100)": f"{deg_sc:.1f}",
+                "Engine Weight": f"{w_deg:.0%}",
+                "Composite Contribution": f"+{(deg_sc * w_deg):.1f} pts",
+                "Measurement Basis": "Empirical F1-score erosion and model confidence collapse under perturbation",
+            },
+            {
+                "Score Vector Component": "Adversarial Stealthiness",
+                "Empirical Metric Value": f"L_inf: {linf_str} | L2: {l2_str}",
+                "Sub-Score (/100)": f"{stl_sc:.1f}",
+                "Engine Weight": f"{w_stl:.0%}",
+                "Composite Contribution": f"+{(stl_sc * w_stl):.1f} pts",
+                "Measurement Basis": "Imperceptibility scaling (higher stealthiness with successful evasion amplifies threat severity)",
+            },
+            {
+                "Score Vector Component": "Composite Vulnerability Score",
+                "Empirical Metric Value": f"Risk Level: {risk_level}",
+                "Sub-Score (/100)": f"{vuln_score:.1f}",
+                "Engine Weight": "100%",
+                "Composite Contribution": f"{vuln_score:.1f} / 100",
+                "Measurement Basis": "Standardized multi-vector risk severity index evaluated by backend VulnerabilityEngine",
+            },
+        ]
+        st.table(pd.DataFrame(vuln_table_data))
 
-    # Metric Calculation Rationale & M5 Findings Box
     explanations = vuln_res.get("metric_explanations") or {}
-    st.markdown("##### 📖 Metric Calculation & Severity Findings")
-    st.markdown(
-        f"""
-        <div class="param-explainer" style="line-height: 1.65; font-size: 0.9rem; padding: 16px; border-radius: 8px;">
-            <div style="margin-bottom: 8px;"><strong>Executive Summary:</strong> {explanations.get('summary', 'Standardized M5 Vulnerability Engine evaluation.')}</div>
-            <div style="margin-bottom: 4px;">• <strong>ASR Metric Component:</strong> {explanations.get('asr_component', f'ASR Score: {asr_sc:.1f}/100')}</div>
-            <div style="margin-bottom: 4px;">• <strong>Degradation Metric Component:</strong> {explanations.get('degradation_component', f'Degradation Score: {deg_sc:.1f}/100')}</div>
-            <div style="margin-bottom: 4px;">• <strong>Stealthiness Metric Component:</strong> {explanations.get('stealth_component', f'Stealthiness Score: {stl_sc:.1f}/100')}</div>
-            <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-color);">
-                <strong>Risk Severity Determination:</strong> {explanations.get('risk_rationale', f'Severity assigned as {risk_level} based on multi-vector empirical evaluation.')}
+    with st.expander("**📖 Metric Calculation & Severity Findings**", expanded=False):
+        st.markdown(
+            f"""
+            <div class="param-explainer" style="line-height: 1.65; font-size: 0.96rem; padding: 16px; border-radius: 10px;">
+                <div style="margin-bottom: 8px;"><strong>Executive Summary:</strong> {explanations.get('summary', 'Standardized Vulnerability Engine evaluation.')}</div>
+                <div style="margin-bottom: 5px;">• <strong>ASR Metric Component:</strong> {explanations.get('asr_component', f'ASR Score: {asr_sc:.1f}/100')}</div>
+                <div style="margin-bottom: 5px;">• <strong>Degradation Metric Component:</strong> {explanations.get('degradation_component', f'Degradation Score: {deg_sc:.1f}/100')}</div>
+                <div style="margin-bottom: 5px;">• <strong>Stealthiness Metric Component:</strong> {explanations.get('stealth_component', f'Stealthiness Score: {stl_sc:.1f}/100')}</div>
+                <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-color);">
+                    <strong>Risk Severity Determination:</strong> {explanations.get('risk_rationale', f'Severity assigned as {risk_level} based on multi-vector empirical evaluation.')}
+                </div>
             </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+            """,
+            unsafe_allow_html=True,
+        )
 
-    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
-
-    # 2. Perturbation Distance Metrics (matching run_pipeline_for_multimodel.py)
-    st.markdown(
-        """
-        <div class="section-banner">
-            <h3>📏 Perturbation Distortion Norms & Geometric Bounds</h3>
-            <p>Mathematical distance between clean inputs and adversarial examples across Lp norms</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
+    # 3. Perturbation Distance Metrics (4 Floating Cards right in main view)
     if metrics:
         col_m1, col_m2, col_m3, col_m4 = st.columns(4)
 
@@ -2092,13 +2313,17 @@ elif stage == "attack_results":
             linf_bar = min(100.0, max(0.0, (linf_val / max(1e-6, eps_budget)) * 100.0)) if eps_budget > 0 else 0.0
             st.markdown(
                 f"""
-                <div class="modern-card card-accent-cyan">
-                    <div class="stat-label">L-infinity Distance (L_inf)</div>
-                    <div style="font-size: 1.4rem; font-weight: 700; color: var(--text-primary);">{linf_val:.5f}</div>
-                    <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
-                        <div style="background: #06b6d4; width: {linf_bar:.1f}%; height: 100%; border-radius: 9999px;"></div>
+                <div class="modern-card card-accent-cyan" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        <div class="stat-label">L-infinity Distance (L_inf)</div>
+                        <div style="font-size: 1.4rem; font-weight: 700; color: var(--text-primary);">{linf_val:.5f}</div>
                     </div>
-                    <div class="stat-subtext">Budget (ε): <strong>{eps_budget:.3f}</strong> • Max: <strong>{linf_max_val:.4f}</strong></div>
+                    <div>
+                        <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
+                            <div style="background: #06b6d4; width: {linf_bar:.1f}%; height: 100%; border-radius: 9999px;"></div>
+                        </div>
+                        <div class="stat-subtext">Budget (ε): <strong>{eps_budget:.3f}</strong> • Max: <strong>{linf_max_val:.4f}</strong></div>
+                    </div>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -2110,13 +2335,17 @@ elif stage == "attack_results":
             l2_bar = min(100.0, max(0.0, l2_val * 25.0))
             st.markdown(
                 f"""
-                <div class="modern-card card-accent-emerald">
-                    <div class="stat-label">L2 Euclidean Distance</div>
-                    <div style="font-size: 1.4rem; font-weight: 700; color: var(--text-primary);">{l2_val:.4f}</div>
-                    <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
-                        <div style="background: #10b981; width: {l2_bar:.1f}%; height: 100%; border-radius: 9999px;"></div>
+                <div class="modern-card card-accent-emerald" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        <div class="stat-label">L2 Euclidean Distance</div>
+                        <div style="font-size: 1.4rem; font-weight: 700; color: var(--text-primary);">{l2_val:.4f}</div>
                     </div>
-                    <div class="stat-subtext">Mean Euclidean • Max: <strong>{l2_max_val:.3f}</strong></div>
+                    <div>
+                        <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
+                            <div style="background: #10b981; width: {l2_bar:.1f}%; height: 100%; border-radius: 9999px;"></div>
+                        </div>
+                        <div class="stat-subtext">Mean Euclidean • Max: <strong>{l2_max_val:.3f}</strong></div>
+                    </div>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -2143,13 +2372,17 @@ elif stage == "attack_results":
 
             st.markdown(
                 f"""
-                <div class="modern-card card-accent-violet">
-                    <div class="stat-label">L0 Perturbed Elements</div>
-                    <div style="font-size: 1.4rem; font-weight: 700; color: var(--text-primary);">{l0_val:,}</div>
-                    <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
-                        <div style="background: #8b5cf6; width: {min(100.0, max(0.0, l0_pct)):.1f}%; height: 100%; border-radius: 9999px;"></div>
+                <div class="modern-card card-accent-violet" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        <div class="stat-label">L0 Perturbed Elements</div>
+                        <div style="font-size: 1.4rem; font-weight: 700; color: var(--text-primary);">{l0_val:,}</div>
                     </div>
-                    <div class="stat-subtext"><strong>{l0_pct:.1f}%</strong> of total tensor elements changed</div>
+                    <div>
+                        <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
+                            <div style="background: #8b5cf6; width: {min(100.0, max(0.0, l0_pct)):.1f}%; height: 100%; border-radius: 9999px;"></div>
+                        </div>
+                        <div class="stat-subtext"><strong>{l0_pct:.1f}%</strong> of total tensor elements changed</div>
+                    </div>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -2160,57 +2393,59 @@ elif stage == "attack_results":
             mae_bar = min(100.0, max(0.0, mae_val * 50.0))
             st.markdown(
                 f"""
-                <div class="modern-card card-accent-amber">
-                    <div class="stat-label">Mean Absolute Error (MAE)</div>
-                    <div style="font-size: 1.4rem; font-weight: 700; color: var(--text-primary);">{mae_val:.5f}</div>
-                    <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
-                        <div style="background: #f59e0b; width: {mae_bar:.1f}%; height: 100%; border-radius: 9999px;"></div>
+                <div class="modern-card card-accent-amber" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        <div class="stat-label">Mean Absolute Error (MAE)</div>
+                        <div style="font-size: 1.4rem; font-weight: 700; color: var(--text-primary);">{mae_val:.5f}</div>
                     </div>
-                    <div class="stat-subtext">Average absolute element change</div>
+                    <div>
+                        <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
+                            <div style="background: #f59e0b; width: {mae_bar:.1f}%; height: 100%; border-radius: 9999px;"></div>
+                        </div>
+                        <div class="stat-subtext">Average absolute element change</div>
+                    </div>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
 
-        # Perturbation Distortion Norms Table
-        st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
-        st.markdown("##### 📐 Perturbation Norms & Geometric Bounds")
-        norms_table_data = [
-            {
-                "Norm Dimension": "L-infinity (Chebyshev Norm)",
-                "Empirical Value": f"{linf_val:.5f}",
-                "Reference Budget / Bound": f"ε = {eps_budget:.4f}",
-                "Modification Scope": "Maximum single-element displacement across all dimensions",
-                "Stealth & Physical Meaning": "Perceptibility ceiling; guarantees no individual pixel or feature shifts beyond this bound",
-            },
-            {
-                "Norm Dimension": "L2 (Euclidean Norm)",
-                "Empirical Value": f"{l2_val:.4f}",
-                "Reference Budget / Bound": "Global energy displacement",
-                "Modification Scope": "Root-mean-square displacement across the input tensor",
-                "Stealth & Physical Meaning": "Measures total physical perturbation energy; lower indicates more stealthy distribution",
-            },
-            {
-                "Norm Dimension": "L0 (Sparsity / Hamming Norm)",
-                "Empirical Value": f"{l0_val:,} elements",
-                "Reference Budget / Bound": f"{l0_pct:.1f}% of total tensor elements",
-                "Modification Scope": f"{l0_val} modified elements",
-                "Stealth & Physical Meaning": "Sparsity of the attack; shows whether modifications are localized or uniformly dispersed",
-            },
-            {
-                "Norm Dimension": "MAE (Mean Absolute Error)",
-                "Empirical Value": f"{mae_val:.5f}",
-                "Reference Budget / Bound": "Average absolute element shift",
-                "Modification Scope": "Element-wise average deviation",
-                "Stealth & Physical Meaning": "Direct measure of expected alteration per feature across the entire evaluated batch",
-            },
-        ]
-        st.table(pd.DataFrame(norms_table_data))
+        with st.expander("**📐 Perturbation Norms & Geometric Bounds**", expanded=False):
+            norms_table_data = [
+                {
+                    "Norm Dimension": "L-infinity (Chebyshev Norm)",
+                    "Empirical Value": f"{linf_val:.5f}",
+                    "Reference Budget / Bound": f"ε = {eps_budget:.4f}",
+                    "Modification Scope": "Maximum single-element displacement across all dimensions",
+                    "Stealth & Physical Meaning": "Perceptibility ceiling; guarantees no individual pixel or feature shifts beyond this bound",
+                },
+                {
+                    "Norm Dimension": "L2 (Euclidean Norm)",
+                    "Empirical Value": f"{l2_val:.4f}",
+                    "Reference Budget / Bound": "Global energy displacement",
+                    "Modification Scope": "Root-mean-square displacement across the input tensor",
+                    "Stealth & Physical Meaning": "Measures total physical perturbation energy; lower indicates more stealthy distribution",
+                },
+                {
+                    "Norm Dimension": "L0 (Sparsity / Hamming Norm)",
+                    "Empirical Value": f"{l0_val:,} elements",
+                    "Reference Budget / Bound": f"{l0_pct:.1f}% of total tensor elements",
+                    "Modification Scope": f"{l0_val} modified elements",
+                    "Stealth & Physical Meaning": "Sparsity of the attack; shows whether modifications are localized or uniformly dispersed",
+                },
+                {
+                    "Norm Dimension": "MAE (Mean Absolute Error)",
+                    "Empirical Value": f"{mae_val:.5f}",
+                    "Reference Budget / Bound": "Average absolute element shift",
+                    "Modification Scope": "Element-wise average deviation",
+                    "Stealth & Physical Meaning": "Direct measure of expected alteration per feature across the entire evaluated batch",
+                },
+            ]
+            st.table(pd.DataFrame(norms_table_data))
     else:
         st.info("Perturbation metrics not applicable for this data modality.")
 
-    # 3. Actionable Security & Hardening Recommendations Section
-    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+    # 5. Actionable Security & Hardening Recommendations Section (Elevated Cards)
+    st.markdown("<div style='height: 6px;'></div>", unsafe_allow_html=True)
     st.markdown(
         """
         <div class="section-banner">
@@ -2250,18 +2485,18 @@ elif stage == "attack_results":
         with rec_cols[col_idx]:
             st.markdown(
                 f"""
-                <div class="modern-card {card_accent}" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
+                <div class="modern-card {card_accent}" style="height: 100%; min-height: 205px; display: flex; flex-direction: column; justify-content: space-between;">
                     <div>
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                            <span style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 10px; flex-wrap: wrap;">
+                            <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em;">
                                 {rec.get('icon', '🛡️')} {rec.get('category', 'Hardening')}
                             </span>
                             {prio_badge}
                         </div>
-                        <h4 style="margin: 0 0 8px 0; font-size: 1.05rem; font-weight: 700; color: var(--text-primary);">
+                        <h4 style="margin: 0 0 8px 0; font-size: 1.05rem; font-weight: 700; color: var(--text-primary); line-height: 1.3;">
                             {rec.get('title', 'Hardening Recommendation')}
                         </h4>
-                        <p style="margin: 0; font-size: 0.88rem; line-height: 1.5; color: var(--text-secondary);">
+                        <p style="margin: 0; font-size: 0.87rem; line-height: 1.55; color: var(--text-secondary);">
                             {rec.get('description', '')}
                         </p>
                     </div>
@@ -2269,238 +2504,6 @@ elif stage == "attack_results":
                 """,
                 unsafe_allow_html=True,
             )
-
-    # 4. Hyperparameter Configuration & Execution Telemetry Table
-    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
-    st.markdown(
-        """
-        <div class="section-banner">
-            <h3>⚙️ Attack Telemetry & Hyperparameters</h3>
-            <p>Detailed runtime environment parameters matching framework evaluation scripts</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    params_used = result.get("parameters_used") or result.get("parameters") or {}
-    is_targeted_run = bool(params_used.get("targeted", False) or result.get("is_targeted", False))
-    tgt_lbl = params_used.get("target_label", result.get("target_label"))
-    tgt_display = f"True (Target Class: {tgt_lbl})" if is_targeted_run and tgt_lbl is not None else ("True" if is_targeted_run else "False (Untargeted)")
-    telemetry_rows = [
-        {
-            "Parameter": "Attack Algorithm",
-            "Value": str(result.get("attack_name", "N/A")),
-        },
-        {
-            "Parameter": "Vulnerability Score (M5)",
-            "Value": f"{vuln_score:.2f} / 100 ({risk_level})",
-        },
-        {
-            "Parameter": "Perturbation Budget (ε)",
-            "Value": f"{result.get('epsilon_used', 0.0):.4f}",
-        },
-        {"Parameter": "Clip Minimum", "Value": str(params_used.get("clip_min", "0.0"))},
-        {"Parameter": "Clip Maximum", "Value": str(params_used.get("clip_max", "1.0"))},
-        {
-            "Parameter": "Optimization Iterations",
-            "Value": str(params_used.get("num_steps", "1 (Single-step)")),
-        },
-        {"Parameter": "Step Size (α)", "Value": str(params_used.get("alpha", "N/A"))},
-        {
-            "Parameter": "Targeted Attack",
-            "Value": tgt_display,
-        },
-        {"Parameter": "Evaluated Batch Size", "Value": f"{tot_samples} samples"},
-        {"Parameter": "Clean Correct Baseline", "Value": f"{clean_correct_cnt} of {tot_samples} samples"},
-        {
-            "Parameter": "Execution Device",
-            "Value": str(active_data.get("device", "CPU")),
-        },
-    ]
-    st.table(pd.DataFrame(telemetry_rows))
-
-    # 5. Sample-by-Sample Prediction & Confidence Table
-    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
-    st.markdown(
-        """
-        <div class="section-banner">
-            <h3>🔬 Sample-by-Sample Assessment</h3>
-            <p>Comparison of clean predictions vs. adversarial predictions with confidence shifts</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    comparisons = result.get("sample_comparisons", [])
-    if comparisons:
-        # 1. Primary: Use verified ground-truth counts directly from backend result
-        succ_o = int(result.get("successful_count", 0))
-        clean_correct = int(result.get("clean_correct_count", tot_samples))
-        inv_o = max(0, clean_correct - succ_o)
-        mis_o = max(0, tot_samples - clean_correct)
-
-        # 2. Secondary fallback verification from sample_comparisons rows if result counts missing
-        if succ_o == 0 and inv_o == 0 and mis_o == 0 and len(comparisons) > 0:
-            atk_outcomes = [str(c.get("Outcome", c.get("outcome", ""))) for c in comparisons]
-            succ_o = sum(1 for o in atk_outcomes if any(k in o for k in ("Flip", "Targeted Hit", "Successful")))
-            inv_o = sum(1 for o in atk_outcomes if any(k in o for k in ("Preserved", "Invariant", "Resistant", "Clean Invariant")))
-            mis_o = sum(1 for o in atk_outcomes if any(k in o for k in ("Initial Clean Error", "Misclassified", "Error")))
-
-        col_o1, col_o2, col_o3 = st.columns(3)
-
-        with col_o1:
-            st.markdown(
-                f"""
-                <div class="modern-card card-accent-rose" style="padding: 10px 14px;">
-                    <div class="stat-label">Successful Adversarial Flips</div>
-                    <div style="font-size: 1.25rem; font-weight: 700; color: var(--stat-val-rose);">{succ_o} / {tot_samples} samples</div>
-                    <div class="stat-subtext">Susceptible to perturbation</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-        with col_o2:
-            st.markdown(
-                f"""
-                <div class="modern-card card-accent-emerald" style="padding: 10px 14px;">
-                    <div class="stat-label">Clean Invariant (Resistant)</div>
-                    <div style="font-size: 1.25rem; font-weight: 700; color: var(--stat-val-emerald);">{inv_o} / {tot_samples} samples</div>
-                    <div class="stat-subtext">Maintained correct prediction</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-        with col_o3:
-            st.markdown(
-                f"""
-                <div class="modern-card card-accent-cyan" style="padding: 10px 14px;">
-                    <div class="stat-label">Initially Misclassified</div>
-                    <div style="font-size: 1.25rem; font-weight: 700; color: var(--stat-val-cyan);">{mis_o} / {tot_samples} samples</div>
-                    <div class="stat-subtext">Excluded from ASR denominator</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-        st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
-
-        df_comp = pd.DataFrame(comparisons)
-        # Rename columns for clean human presentation
-        display_cols = {
-            "sample_idx": "Sample #",
-            "true_label": "Ground Truth",
-            "clean_pred": "Clean Pred",
-            "clean_conf": "Clean Conf",
-            "adv_pred": "Adv Pred",
-            "adv_conf": "Adv Conf",
-            "outcome": "Assessment Outcome",
-        }
-        df_comp = df_comp.rename(columns=display_cols)
-
-        # -------------------------------------------------------------
-        # Outcome Filter & Pagination Controls
-        # -------------------------------------------------------------
-        tot_eval_rows = len(df_comp)
-        outcome_col = "Assessment Outcome" if "Assessment Outcome" in df_comp.columns else ("Outcome" if "Outcome" in df_comp.columns else None)
-
-        col_ctrl1, col_ctrl2 = st.columns([2, 1])
-
-        with col_ctrl1:
-            filter_options = ["All Samples"]
-            if is_targeted_run:
-                filter_options.extend([
-                    "Targeted Hits 🎯",
-                    "Collateral Flips ⚠️",
-                    "Clean Invariant (Resistant) ✅",
-                    "Initial Clean Errors ❌",
-                ])
-            else:
-                filter_options.extend([
-                    "Adversarial Flips ⚠️",
-                    "Clean Invariant (Resistant) ✅",
-                    "Initial Clean Errors ❌",
-                ])
-
-            selected_filter = st.selectbox(
-                "🔍 Filter Samples by Outcome",
-                filter_options,
-                index=0,
-                key="atk_sample_filter",
-            )
-
-        with col_ctrl2:
-            page_size_options = [5, 10, 20, 50, "All"]
-            default_page_size_idx = 1 if tot_eval_rows > 10 else 0
-            selected_page_size = st.selectbox(
-                "📄 Rows per Page",
-                page_size_options,
-                index=default_page_size_idx,
-                key="atk_page_size",
-            )
-
-        # Apply Outcome Filter
-        df_filtered = df_comp.copy()
-        if outcome_col:
-            if selected_filter.startswith("Targeted Hits"):
-                df_filtered = df_filtered[df_filtered[outcome_col].astype(str).str.contains("Targeted Hit", na=False)]
-            elif selected_filter.startswith("Collateral Flips"):
-                df_filtered = df_filtered[df_filtered[outcome_col].astype(str).str.contains("Collateral|Untargeted", na=False)]
-            elif selected_filter.startswith("Adversarial Flips"):
-                df_filtered = df_filtered[df_filtered[outcome_col].astype(str).str.contains("Flip|Targeted Hit", na=False)]
-            elif selected_filter.startswith("Clean Invariant"):
-                df_filtered = df_filtered[df_filtered[outcome_col].astype(str).str.contains("Preserved|Invariant", na=False)]
-            elif selected_filter.startswith("Initial Clean Errors"):
-                df_filtered = df_filtered[df_filtered[outcome_col].astype(str).str.contains("Initial|Error", na=False)]
-
-        filtered_count = len(df_filtered)
-
-        # Pagination calculations
-        if selected_page_size == "All" or filtered_count <= 5:
-            page_size = max(1, filtered_count)
-            total_pages = 1
-            current_page = 1
-        else:
-            page_size = int(selected_page_size)
-            total_pages = max(1, math.ceil(filtered_count / page_size))
-            if "atk_page_idx" not in st.session_state:
-                st.session_state["atk_page_idx"] = 1
-            if st.session_state["atk_page_idx"] > total_pages:
-                st.session_state["atk_page_idx"] = total_pages
-            current_page = st.session_state["atk_page_idx"]
-
-        # Render Table Page Slice
-        if filtered_count > 0:
-            start_row = (current_page - 1) * page_size
-            end_row = min(start_row + page_size, filtered_count)
-            df_page = df_filtered.iloc[start_row:end_row]
-
-            st.table(df_page)
-
-            # Pagination Bar
-            if total_pages > 1:
-                col_p1, col_p2, col_p3 = st.columns([1, 2, 1])
-                with col_p1:
-                    if st.button("⬅️ Previous", disabled=(current_page <= 1), key="atk_prev_page", use_container_width=True):
-                        st.session_state["atk_page_idx"] = max(1, current_page - 1)
-                        st.rerun()
-                with col_p2:
-                    st.markdown(
-                        f"""
-                        <div style="text-align: center; padding: 6px 0; font-size: 0.88rem; color: var(--text-secondary);">
-                            Page <strong>{current_page}</strong> of <strong>{total_pages}</strong> • Showing samples <strong>{start_row + 1}–{end_row}</strong> of <strong>{filtered_count}</strong>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
-                with col_p3:
-                    if st.button("Next ➡️", disabled=(current_page >= total_pages), key="atk_next_page", use_container_width=True):
-                        st.session_state["atk_page_idx"] = min(total_pages, current_page + 1)
-                        st.rerun()
-            else:
-                st.caption(f"Showing all {filtered_count} matching samples (of {tot_eval_rows} total evaluated).")
-        else:
-            st.info(f"No samples match the filter '{selected_filter}'.")
-    else:
-        st.info("No per-sample prediction comparisons available.")
 
     st.markdown("---")
 
@@ -2555,7 +2558,7 @@ elif stage == "defense_config":
             st.rerun()
         st.stop()
 
-    model_name = active_data.get("metadata_dict", {}).get("Model Name") or "Active Model"
+    model_name = (active_data.get("metadata_dict") or {}).get("Model Name") or get_state("active_model_name") or "Active Model"
     domain = active_data.get("domain", "image")
     adapter = active_data.get("adapter")
     adv_inputs = attack_res.get("_adversarial_examples")
@@ -2602,25 +2605,43 @@ elif stage == "defense_config":
     vuln_score = float(_raw_score) if _raw_score is not None else float(asr_pct)
     risk_level = str(vuln_res.get("risk_level", attack_res.get("risk_level", "HIGH" if asr_pct >= 50.0 else "LOW"))).upper()
 
-    # 1. Threat Context Banner
+    # 1. Threat Context Banner (Floating Context Metric Tiles Theme)
+    risk_tile_cls = (
+        "tile-rose"
+        if risk_level in ("CRITICAL", "HIGH")
+        else ("tile-amber" if risk_level == "MEDIUM" else "tile-emerald")
+    )
+    asr_tile_cls = "tile-emerald" if asr_pct <= 0.0 else "tile-rose"
     st.markdown(
         f"""
-        <div class="modern-card card-accent-rose" style="margin-bottom: 1.5rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+        <div class="modern-card card-accent-rose" style="margin-bottom: 1.5rem; border-radius: 22px; padding: 1.25rem 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
                 <div>
-                    <div class="stat-label">Identified Vulnerability Context (M5)</div>
-                    <div style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-top: 0.2rem;">
-                        {model_name} • Attacked with {atk_name}
+                    <div class="stat-label" style="margin-bottom: 0.25rem;">Identified Vulnerability Context</div>
+                    <div style="font-size: 1.2rem; font-weight: 800; color: var(--text-primary); letter-spacing: -0.01em;">
+                        {model_name} <span style="opacity: 0.55; margin: 0 4px;">•</span> Attacked with <span style="color: var(--accent-rose);">{atk_name}</span>
                     </div>
                 </div>
-                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                    <span class="risk-badge risk-{risk_level.lower()}">Risk Level: {risk_level}</span>
-                    <span class="info-badge">Vuln Score: {vuln_score:.1f}/100</span>
-                    <span class="info-badge">ASR: {asr_pct:.1f}%</span>
-                    <span class="info-badge">Accuracy Drop: -{abs(acc_drop):.1f}%</span>
+                <div class="context-metric-grid">
+                    <div class="context-metric-tile {risk_tile_cls}">
+                        <span class="tile-label">✓ Risk Level</span>
+                        <span class="tile-value">{risk_level}</span>
+                    </div>
+                    <div class="context-metric-tile tile-violet">
+                        <span class="tile-label">✓ Vuln Score</span>
+                        <span class="tile-value">{vuln_score:.1f}/100</span>
+                    </div>
+                    <div class="context-metric-tile {asr_tile_cls}">
+                        <span class="tile-label">✓ ASR</span>
+                        <span class="tile-value">{asr_pct:.1f}%</span>
+                    </div>
+                    <div class="context-metric-tile tile-amber">
+                        <span class="tile-label">✓ Accuracy Drop</span>
+                        <span class="tile-value">-{abs(acc_drop):.1f}%</span>
+                    </div>
                 </div>
             </div>
-            <div style="margin-top: 0.6rem; font-size: 0.86rem; color: var(--text-secondary);">
+            <div style="margin-top: 0.9rem; padding-top: 0.75rem; border-top: 1px solid var(--border-color); font-size: 0.88rem; color: var(--text-secondary); line-height: 1.5;">
                 Hardening applies pre-inference transformations, stochastic smoothing, or detection filters to restore robust predictions without requiring retraining.
             </div>
         </div>
@@ -3017,7 +3038,7 @@ elif stage == "defense_results":
         st.markdown(
             f"""
             <div class="modern-card card-accent-violet">
-                <div class="stat-label">Vulnerability Score (M5)</div>
+                <div class="stat-label">Vulnerability Score</div>
                 <div class="stat-value" style="color: var(--stat-val-violet);">{b_vuln:.1f} → {a_vuln:.1f}</div>
                 <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
                     <div style="background: #8b5cf6; width: {max(0.0, min(100.0, 100.0 - a_vuln)):.1f}%; height: 100%; border-radius: 9999px;"></div>
@@ -3028,18 +3049,100 @@ elif stage == "defense_results":
             unsafe_allow_html=True,
         )
 
-    # 3. Acceptance Thresholds & Robustness Compliance Table
-    st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
+    # 2b. Re-Testing Method, Applied Techniques, Timing & Selection Rationale (Item 10)
+    tot_retest_samples = int(def_result.get("total_samples", 0) or len(def_result.get("sample_restorations", [])))
+    atk_label_disp = str(
+        def_result.get("attack_name")
+        or (attack_res.get("attack_name") if attack_res else "Adversarial")
+    ).upper()
+    defense_mode_disp = def_result.get("defense_mode") or (
+        "Auto-Iterative Defense Selection (Threshold Re-Testing)"
+        if len(def_result.get("candidate_attempts", [])) > 1
+        else "Empirical Defense Verification & Re-Testing"
+    )
+    retest_method_disp = def_result.get("retest_method") or (
+        f"Controlled Dual-Pass Empirical Re-Testing: evaluated clean utility ({tot_retest_samples} clean samples) "
+        f"and adversarial robustness ({tot_retest_samples} {atk_label_disp} adversarial samples) on the defended model "
+        f"against configured acceptance thresholds."
+    )
+    candidate_attempts = def_result.get("candidate_attempts", [])
+    tested_techs = def_result.get("tested_techniques") or [
+        str(c.get("Defense", "")).strip() for c in candidate_attempts if c.get("Defense")
+    ] or [sel_def_disp]
+    selection_rationale_disp = def_result.get("selection_rationale")
+    if not selection_rationale_disp:
+        if imp_suff:
+            selection_rationale_disp = (
+                f"'{sel_def_disp}' satisfied all empirical acceptance criteria during re-testing "
+                f"(ASR reduction: -{asr_red:.1f}%, Vuln improvement: +{vuln_imp:.1f} pts, Clean drop: -{clean_drop:.1f}%)."
+            )
+        elif fallback_used:
+            selection_rationale_disp = (
+                f"Evaluated {len(tested_techs)} candidate(s); none met strict ASR reduction ratio thresholds, "
+                f"so '{sel_def_disp}' was selected as the highest-performing fallback candidate "
+                f"(Vuln improvement: +{vuln_imp:.1f} pts, ASR reduction: -{asr_red:.1f}%)."
+            )
+        else:
+            selection_rationale_disp = (
+                f"Applied '{sel_def_disp}' and completed empirical re-testing across {tot_retest_samples} samples."
+            )
+
+    tech_pills_html = "".join(
+        (
+            f'<span class="oval-pill oval-pill-emerald">✓ {t} (Selected)</span>'
+            if t.lower() == sel_def_disp.lower()
+            else f'<span class="oval-pill oval-pill-cyan">{t}</span>'
+        )
+        for t in tested_techs
+    )
+
     st.markdown(
-        """
-        <div class="section-banner">
-            <h3>⚖️ Acceptance Thresholds & Robustness Compliance</h3>
-            <p>Verification against configured acceptance criteria to determine if the defense is within bounds or beyond threshold</p>
+        f"""
+        <div class="modern-card card-accent-indigo" style="margin-bottom: 0.75rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 0.75rem;">
+                <div>
+                    <div class="stat-label" style="margin-bottom: 0.2rem;">Re-Testing Protocol & Selection Audit</div>
+                    <div style="font-size: 1.08rem; font-weight: 700; color: var(--text-primary);">
+                        🔬 {defense_mode_disp}
+                    </div>
+                </div>
+                <div style="display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center;">
+                    <span class="oval-pill oval-pill-cyan">⏱️ Total Time: {float(exec_sec):.2f}s</span>
+                    <span class="oval-pill oval-pill-violet">🧪 Samples Re-Tested: {tot_retest_samples}</span>
+                    <span class="oval-pill oval-pill-amber">🛡️ Candidates Tested: {len(tested_techs)}</span>
+                </div>
+            </div>
+            <div style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.55; margin-bottom: 0.7rem;">
+                <strong style="color: var(--text-primary);">Re-Testing Method Applied:</strong> {retest_method_disp}
+            </div>
+            <div>
+                <div style="font-size: 1.12rem; font-weight: 800; color: var(--text-primary); letter-spacing: 0.01em; margin-bottom: 0.55rem;">
+                    Techniques Evaluated & Applied
+                </div>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    {tech_pills_html}
+                </div>
+            </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
+    if candidate_attempts:
+        st.table(pd.DataFrame(candidate_attempts))
+
+    st.markdown(
+        f"""
+        <div class="modern-card card-accent-emerald" style="margin-bottom: 1rem; padding: 0.9rem 1.2rem;">
+            <div style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.55;">
+                <strong style="color: var(--text-primary);">Why '{sel_def_disp}' Was Selected:</strong> {selection_rationale_disp}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # 3. Acceptance Thresholds & Robustness Compliance (Dropdown)
     threshold_compliance = def_result.get("threshold_compliance")
     if not threshold_compliance:
         thresh_dict = def_result.get("thresholds", {})
@@ -3077,153 +3180,137 @@ elif stage == "defense_results":
                 "Compliance Verdict": "PASSED (Within Threshold)" if vuln_imp_passed else "BEYOND THRESHOLD (Insufficient Gain)",
             },
         ]
-    st.table(pd.DataFrame(threshold_compliance))
 
-    # 4. Sample-by-Sample Restored Prediction Table & Outcome Breakdown
+    passed_cnt = sum(1 for row in threshold_compliance if "PASSED" in str(row.get("Compliance Verdict", "")))
+    with st.expander(
+        f"**⚖️ Acceptance Thresholds & Robustness Compliance ({passed_cnt}/{len(threshold_compliance)} Criteria Passed)**",
+        expanded=False,
+    ):
+        st.caption("Verification against configured acceptance criteria to determine if the defense is within bounds or beyond threshold")
+        st.table(pd.DataFrame(threshold_compliance))
+
+    # 4. Empirical Re-Test & Label Restoration Analysis (Dropdown)
     sample_restorations = def_result.get("sample_restorations", [])
     if sample_restorations:
-        st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
-        st.markdown(
-            """
-            <div class="section-banner">
-                <h3>🔬 Empirical Re-Test & Label Restoration Analysis</h3>
-                <p>Sample-level verification showing how adversarial misclassifications were restored by the defended model</p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
         outcomes = [str(s.get("Outcome", "")) for s in sample_restorations]
         tot_eval = len(sample_restorations)
         restored_cnt = sum(1 for o in outcomes if "Restored" in o)
         robust_cnt = sum(1 for o in outcomes if "Robust" in o or "Defended" in o)
         remains_cnt = sum(1 for o in outcomes if "Flipped" in o or "Remains" in o or "Error" in o)
 
-        col_s1, col_s2, col_s3 = st.columns(3)
-        with col_s1:
-            st.markdown(
-                f"""
-                <div class="modern-card card-accent-emerald" style="padding: 10px 14px;">
-                    <div class="stat-label">Restored to Correct Label</div>
-                    <div style="font-size: 1.25rem; font-weight: 700; color: var(--stat-val-emerald);">{restored_cnt} / {tot_eval} samples</div>
-                    <div class="stat-subtext">Successfully recovered by defense</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-        with col_s2:
-            st.markdown(
-                f"""
-                <div class="modern-card card-accent-cyan" style="padding: 10px 14px;">
-                    <div class="stat-label">Invariant / Resistant Baseline</div>
-                    <div style="font-size: 1.25rem; font-weight: 700; color: var(--stat-val-cyan);">{robust_cnt} / {tot_eval} samples</div>
-                    <div class="stat-subtext">Remained correct throughout</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-        with col_s3:
-            st.markdown(
-                f"""
-                <div class="modern-card card-accent-rose" style="padding: 10px 14px;">
-                    <div class="stat-label">Remains Adversarially Flipped</div>
-                    <div style="font-size: 1.25rem; font-weight: 700; color: var(--stat-val-rose);">{remains_cnt} / {tot_eval} samples</div>
-                    <div class="stat-subtext">Residual vulnerability</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+        with st.expander(
+            f"**🔬 Empirical Re-Test & Label Restoration Analysis — {restored_cnt} Restored • {robust_cnt} Invariant • {remains_cnt} Remains Flipped**",
+            expanded=False,
+        ):
+            st.caption("Sample-level verification showing how adversarial misclassifications were restored by the defended model")
+            col_s1, col_s2, col_s3 = st.columns(3)
+            with col_s1:
+                st.markdown(
+                    f"""
+                    <div class="modern-card card-accent-emerald" style="padding: 10px 14px;">
+                        <div class="stat-label">Restored to Correct Label</div>
+                        <div style="font-size: 1.25rem; font-weight: 700; color: var(--stat-val-emerald);">{restored_cnt} / {tot_eval} samples</div>
+                        <div class="stat-subtext">Successfully recovered by defense</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+            with col_s2:
+                st.markdown(
+                    f"""
+                    <div class="modern-card card-accent-cyan" style="padding: 10px 14px;">
+                        <div class="stat-label">Invariant / Resistant Baseline</div>
+                        <div style="font-size: 1.25rem; font-weight: 700; color: var(--stat-val-cyan);">{robust_cnt} / {tot_eval} samples</div>
+                        <div class="stat-subtext">Remained correct throughout</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+            with col_s3:
+                st.markdown(
+                    f"""
+                    <div class="modern-card card-accent-rose" style="padding: 10px 14px;">
+                        <div class="stat-label">Remains Adversarially Flipped</div>
+                        <div style="font-size: 1.25rem; font-weight: 700; color: var(--stat-val-rose);">{remains_cnt} / {tot_eval} samples</div>
+                        <div class="stat-subtext">Residual vulnerability</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
 
-        st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
-        df_restored = pd.DataFrame(sample_restorations)
-        tot_rest_rows = len(df_restored)
-        outcome_def_col = "Outcome" if "Outcome" in df_restored.columns else None
+            df_restored = pd.DataFrame(sample_restorations)
+            tot_rest_rows = len(df_restored)
+            outcome_def_col = "Outcome" if "Outcome" in df_restored.columns else None
 
-        col_dctrl1, col_dctrl2 = st.columns([2, 1])
-        with col_dctrl1:
-            def_filter = st.selectbox(
-                "🔍 Filter Hardened Sample Outcomes",
-                ["All Samples", "Restored to Correct Label ✅", "Invariant / Resistant 🛡️", "Remains Adversarially Flipped ❌"],
-                index=0,
-                key="def_sample_filter",
-            )
-        with col_dctrl2:
-            def_page_size = st.selectbox(
-                "📄 Rows per Page",
-                [5, 10, 20, 50, "All"],
-                index=1 if tot_rest_rows > 10 else 0,
-                key="def_page_size",
-            )
+            col_dctrl1, col_dctrl2 = st.columns([2, 1])
+            with col_dctrl1:
+                def_filter = st.selectbox(
+                    "🔍 Filter Hardened Sample Outcomes",
+                    ["All Samples", "Restored to Correct Label ✅", "Invariant / Resistant 🛡️", "Remains Adversarially Flipped ❌"],
+                    index=0,
+                    key="def_sample_filter",
+                )
+            with col_dctrl2:
+                def_page_size = st.selectbox(
+                    "📄 Rows per Page",
+                    [5, 10, 20, 50, "All"],
+                    index=1 if tot_rest_rows > 10 else 0,
+                    key="def_page_size",
+                )
 
-        df_def_filtered = df_restored.copy()
-        if outcome_def_col:
-            if def_filter.startswith("Restored"):
-                df_def_filtered = df_def_filtered[df_def_filtered[outcome_def_col].astype(str).str.contains("Restored", na=False)]
-            elif def_filter.startswith("Invariant"):
-                df_def_filtered = df_def_filtered[df_def_filtered[outcome_def_col].astype(str).str.contains("Robust|Defended|Invariant", na=False)]
-            elif def_filter.startswith("Remains"):
-                df_def_filtered = df_def_filtered[df_def_filtered[outcome_def_col].astype(str).str.contains("Flipped|Remains|Error", na=False)]
+            df_def_filtered = df_restored.copy()
+            if outcome_def_col:
+                if def_filter.startswith("Restored"):
+                    df_def_filtered = df_def_filtered[df_def_filtered[outcome_def_col].astype(str).str.contains("Restored", na=False)]
+                elif def_filter.startswith("Invariant"):
+                    df_def_filtered = df_def_filtered[df_def_filtered[outcome_def_col].astype(str).str.contains("Robust|Defended|Invariant", na=False)]
+                elif def_filter.startswith("Remains"):
+                    df_def_filtered = df_def_filtered[df_def_filtered[outcome_def_col].astype(str).str.contains("Flipped|Remains|Error", na=False)]
 
-        def_filt_cnt = len(df_def_filtered)
-        if def_page_size == "All" or def_filt_cnt <= 5:
-            d_page_size = max(1, def_filt_cnt)
-            d_total_pages = 1
-            d_current_page = 1
-        else:
-            d_page_size = int(def_page_size)
-            d_total_pages = max(1, math.ceil(def_filt_cnt / d_page_size))
-            if "def_page_idx" not in st.session_state:
-                st.session_state["def_page_idx"] = 1
-            if st.session_state["def_page_idx"] > d_total_pages:
-                st.session_state["def_page_idx"] = d_total_pages
-            d_current_page = st.session_state["def_page_idx"]
-
-        if def_filt_cnt > 0:
-            d_start = (d_current_page - 1) * d_page_size
-            d_end = min(d_start + d_page_size, def_filt_cnt)
-            st.table(df_def_filtered.iloc[d_start:d_end])
-
-            if d_total_pages > 1:
-                col_dp1, col_dp2, col_dp3 = st.columns([1, 2, 1])
-                with col_dp1:
-                    if st.button("⬅️ Previous", disabled=(d_current_page <= 1), key="def_prev_page", use_container_width=True):
-                        st.session_state["def_page_idx"] = max(1, d_current_page - 1)
-                        st.rerun()
-                with col_dp2:
-                    st.markdown(
-                        f"""
-                        <div style="text-align: center; padding: 6px 0; font-size: 0.88rem; color: var(--text-secondary);">
-                            Page <strong>{d_current_page}</strong> of <strong>{d_total_pages}</strong> • Showing samples <strong>{d_start + 1}–{d_end}</strong> of <strong>{def_filt_cnt}</strong>
-                        </div>
-                        """,
-                        unsafe_allow_html=True,
-                    )
-                with col_dp3:
-                    if st.button("Next ➡️", disabled=(d_current_page >= d_total_pages), key="def_next_page", use_container_width=True):
-                        st.session_state["def_page_idx"] = min(d_total_pages, d_current_page + 1)
-                        st.rerun()
+            def_filt_cnt = len(df_def_filtered)
+            if def_page_size == "All" or def_filt_cnt <= 5:
+                d_page_size = max(1, def_filt_cnt)
+                d_total_pages = 1
+                d_current_page = 1
             else:
-                st.caption(f"Showing all {def_filt_cnt} matching samples (of {tot_rest_rows} total evaluated).")
-        else:
-            st.info(f"No samples match the filter '{def_filter}'.")
+                d_page_size = int(def_page_size)
+                d_total_pages = max(1, math.ceil(def_filt_cnt / d_page_size))
+                if "def_page_idx" not in st.session_state:
+                    st.session_state["def_page_idx"] = 1
+                if st.session_state["def_page_idx"] > d_total_pages:
+                    st.session_state["def_page_idx"] = d_total_pages
+                d_current_page = st.session_state["def_page_idx"]
 
-    # 5. Candidate Defense Attempts Breakdown (if Iterative/Auto mode)
-    candidate_attempts = def_result.get("candidate_attempts", [])
-    if candidate_attempts and len(candidate_attempts) > 1:
-        st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
-        st.markdown(
-            """
-            <div class="section-banner">
-                <h3>🔍 Iterative Candidate Defense Evaluation Log</h3>
-                <p>Audit trail of candidate defense algorithms evaluated against acceptance thresholds</p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        df_attempts = pd.DataFrame(candidate_attempts)
-        st.table(df_attempts)
+            if def_filt_cnt > 0:
+                d_start = (d_current_page - 1) * d_page_size
+                d_end = min(d_start + d_page_size, def_filt_cnt)
+                st.table(df_def_filtered.iloc[d_start:d_end])
 
-    # 6. Hardening Recommendations
+                if d_total_pages > 1:
+                    col_dp1, col_dp2, col_dp3 = st.columns([1, 2, 1])
+                    with col_dp1:
+                        if st.button("⬅️ Previous", disabled=(d_current_page <= 1), key="def_prev_page", use_container_width=True):
+                            st.session_state["def_page_idx"] = max(1, d_current_page - 1)
+                            st.rerun()
+                    with col_dp2:
+                        st.markdown(
+                            f"""
+                            <div style="text-align: center; padding: 6px 0; font-size: 0.88rem; color: var(--text-secondary);">
+                                Page <strong>{d_current_page}</strong> of <strong>{d_total_pages}</strong> • Showing samples <strong>{d_start + 1}–{d_end}</strong> of <strong>{def_filt_cnt}</strong>
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+                    with col_dp3:
+                        if st.button("Next ➡️", disabled=(d_current_page >= d_total_pages), key="def_next_page", use_container_width=True):
+                            st.session_state["def_page_idx"] = min(d_total_pages, d_current_page + 1)
+                            st.rerun()
+                else:
+                    st.caption(f"Showing all {def_filt_cnt} matching samples (of {tot_rest_rows} total evaluated).")
+            else:
+                st.info(f"No samples match the filter '{def_filter}'.")
+
+    # 5. Hardening Recommendations
     recs = def_result.get("recommendations", [])
     if recs:
         st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
@@ -3259,7 +3346,7 @@ elif stage == "defense_results":
 # STAGE 7: DETAILED SECURITY ASSESSMENT REPORT & EXPORT
 # ==============================================================================
 elif stage == "report":
-    st.markdown("## 📑 Comprehensive AI Security Assessment Report")
+    st.markdown("## 📑 Comprehensive Model Security Assessment Report")
     st.caption(
         "Step 6 of 6 • Certified End-to-End Adversarial Robustness, Attack Vector & Hardening Evaluation"
     )
@@ -3276,12 +3363,45 @@ elif stage == "report":
             st.rerun()
         st.stop()
 
-    # Generate report DTO if not already cached
+    # Generate report DTO if not already cached (or refresh if cached report missed model parameter counts)
+    active_telemetry = active_data.get("telemetry") or {}
+    resolved_tot_params = (
+        active_data.get("total_parameters")
+        or active_telemetry.get("total_parameters")
+        or (active_data.get("metadata_dict") or {}).get("Total Parameters")
+        or 0
+    )
+    resolved_train_params = (
+        active_data.get("trainable_parameters")
+        or active_telemetry.get("trainable_parameters")
+        or (active_data.get("metadata_dict") or {}).get("Trainable Parameters")
+        or 0
+    )
+    if (not resolved_tot_params) and active_data.get("raw_model") is not None and hasattr(active_data["raw_model"], "parameters"):
+        try:
+            params_list = list(active_data["raw_model"].parameters())
+            resolved_tot_params = sum(p.numel() for p in params_list)
+            resolved_train_params = sum(p.numel() for p in params_list if p.requires_grad)
+        except Exception:
+            pass
+
     if not report_res:
-        with st.spinner("Compiling certified 15-section security assessment report..."):
-            model_meta = active_data.get("metadata_dict", {})
+        with st.spinner("Compiling security assessment report..."):
+            model_meta = dict(active_data.get("metadata_dict") or {})
+            model_meta.setdefault("Model Name", active_data.get("model_name") or active_telemetry.get("model_name") or "Ingested Model")
+            model_meta.setdefault("Architecture", active_data.get("model_architecture") or active_telemetry.get("architecture") or "Neural Network")
+            model_meta.setdefault("Framework", active_telemetry.get("framework") or "PyTorch")
+            model_meta["Total Parameters"] = resolved_tot_params
+            model_meta["Trainable Parameters"] = resolved_train_params
+            model_meta["Classes"] = (
+                model_meta.get("Classes")
+                or model_meta.get("Total Classes")
+                or active_data.get("num_classes")
+                or active_telemetry.get("num_classes")
+                or 10
+            )
             dataset_info = {
-                "dataset_name": active_data.get("dataset_name", "Evaluation Batch"),
+                "dataset_name": active_data.get("dataset_name") or active_telemetry.get("dataset_name") or "Evaluation Batch",
                 "total_samples": attack_res.get("total_samples", 0),
             }
             report_res = generate_security_report(
@@ -3404,16 +3524,14 @@ elif stage == "report":
         unsafe_allow_html=True,
     )
 
-    # 2. Detailed On-Screen 15-Section Report Tabs & Sections
-    with st.expander("📋 Section 1: Executive Summary & Overview", expanded=True):
+    # 2. Detailed On-Screen Report Sections (Clean Sequential Numbering, No Redundancy)
+    with st.expander("**📋 Section 1: Executive Summary & Key Findings**", expanded=True):
         exec_sum = report_dict.get("executive_summary", {})
+        sel_mitigation = str(report_dict.get("hardening_results", {}).get("selected_defense") or "None").replace("_", " ").title()
         st.markdown(
             f"""
-            **Overall Security Posture**: Model evaluated under white-box adversarial stress testing.
             - **Evaluated Target**: `{report_dict.get('model_info', {}).get('model_name', 'Model')}`
-            - **Risk Level**: `{final_risk}`
-            - **Vulnerability Score**: `{score_display}`
-            - **Primary Mitigation Applied**: `{report_dict.get('hardening_results', {}).get('selected_defense', 'None')}`
+            - **Primary Mitigation Applied**: `{sel_mitigation}`
             """
         )
         if exec_sum.get("key_findings"):
@@ -3421,20 +3539,28 @@ elif stage == "report":
             for kf in exec_sum["key_findings"]:
                 st.markdown(f"• {kf}")
 
-    with st.expander("🤖 Section 2: Model Specifications & Parameters (M1)", expanded=False):
+    with st.expander("**🤖 Section 2: Model Specifications & Parameters**", expanded=False):
         m_info = report_dict.get("model_info", {})
+        disp_tot_p = m_info.get("total_parameters") or resolved_tot_params or 0
+        disp_train_p = m_info.get("trainable_parameters") or resolved_train_params or 0
+        disp_classes = (
+            m_info.get("num_classes")
+            or active_data.get("num_classes")
+            or active_telemetry.get("num_classes")
+            or "N/A"
+        )
         m_rows = [
             {"Property": "Model Name", "Value": str(m_info.get("model_name"))},
             {"Property": "Architecture", "Value": str(m_info.get("model_architecture"))},
             {"Property": "Framework", "Value": str(m_info.get("framework"))},
-            {"Property": "Total Parameters", "Value": f"{m_info.get('total_parameters', 0):,}"},
-            {"Property": "Trainable Parameters", "Value": f"{m_info.get('trainable_parameters', 0):,}"},
+            {"Property": "Total Parameters", "Value": f"{int(disp_tot_p):,}" if isinstance(disp_tot_p, (int, float)) else str(disp_tot_p)},
+            {"Property": "Trainable Parameters", "Value": f"{int(disp_train_p):,}" if isinstance(disp_train_p, (int, float)) else str(disp_train_p)},
             {"Property": "Input Shape", "Value": str(m_info.get("input_shape"))},
-            {"Property": "Classes", "Value": str(m_info.get("num_classes"))},
+            {"Property": "Classes", "Value": str(disp_classes)},
         ]
         st.table(pd.DataFrame(m_rows))
 
-    with st.expander("📦 Section 3: Evaluation Dataset Configuration (M2)", expanded=False):
+    with st.expander("**📦 Section 3: Evaluation Dataset Configuration**", expanded=False):
         d_info = report_dict.get("dataset_config", {})
         d_rows = [
             {"Parameter": "Dataset Name", "Value": str(d_info.get("dataset_name"))},
@@ -3444,7 +3570,7 @@ elif stage == "report":
         ]
         st.table(pd.DataFrame(d_rows))
 
-    with st.expander("⚡ Section 4: Baseline Clean Model Performance (M2)", expanded=False):
+    with st.expander("**⚡ Section 4: Baseline Clean Model Performance**", expanded=False):
         b_info = report_dict.get("baseline_performance", {})
         b_acc = b_info.get("accuracy", 1.0) * 100.0 if b_info.get("accuracy", 1.0) <= 1.0 else b_info.get("accuracy", 100.0)
         b_conf = b_info.get("confidence", 0.9) * 100.0 if b_info.get("confidence", 0.9) <= 1.0 else b_info.get("confidence", 90.0)
@@ -3452,11 +3578,11 @@ elif stage == "report":
             f"""
             - **Clean Classification Accuracy**: `{b_acc:.2f}%`
             - **Mean Baseline Confidence**: `{b_conf:.2f}%`
-            - **Inference Latency**: `{b_info.get('throughput_samples_per_sec', 0.0):.1f} samples/sec`
+            - **Inference Throughput**: `{b_info.get('throughput_samples_per_sec', 0.0):.1f} samples/sec`
             """
         )
 
-    with st.expander("⚔️ Section 5: Adversarial Attack Vectors & Results (M3)", expanded=True):
+    with st.expander("**⚔️ Section 5: Adversarial Attack Vectors & Perturbation Metrics**", expanded=True):
         atk_results = report_dict.get("attack_results", {})
         for a_k, a_v in atk_results.items():
             st.markdown(f"#### Attack Vector: `{a_v.get('attack_name', a_k).upper()}`")
@@ -3468,17 +3594,16 @@ elif stage == "report":
                 - **Execution Time**: `{a_v.get('execution_time_seconds', 0.0):.3f}s`
                 """
             )
-            if a_v.get("perturbation_metrics"):
-                st.json(a_v["perturbation_metrics"])
+            pm = a_v.get("perturbation_metrics")
+            if pm and isinstance(pm, dict):
+                pm_rows = [
+                    {"Metric": str(k).replace("_", " ").title(), "Value": f"{v:.5f}" if isinstance(v, float) else str(v)}
+                    for k, v in pm.items()
+                ]
+                st.table(pd.DataFrame(pm_rows))
 
-    with st.expander("📊 Section 6 & 7: Vulnerability Assessment & Risk Severity (M5)", expanded=True):
+    with st.expander("**📊 Section 6: Vulnerability Assessment & Risk Severity**", expanded=True):
         v_metrics = report_dict.get("vulnerability_metrics", {})
-        st.markdown(
-            f"""
-            - **Overall Vulnerability Score**: `{score_display}`
-            - **Risk Severity Classification**: `{final_risk}`
-            """
-        )
         for vk, vv in v_metrics.items():
             assess = vv.get("assessment", {})
             asr_raw = assess.get("attack_success_rate")
@@ -3486,10 +3611,10 @@ elif stage == "report":
             acc_d_raw = assess.get("accuracy_drop")
             acc_d_str = f"-{float(acc_d_raw) * 100:.2f}%" if acc_d_raw is not None else "N/A"
             st.markdown(
-                f"• **Attack [{vk.upper()}]**: ASR = **{asr_str}**, Accuracy Drop = **{acc_d_str}**"
+                f"• **Attack [{vk.upper()}]**: Vulnerability Score = **{score_display}**, Risk Level = **{final_risk}**, ASR = **{asr_str}**, Accuracy Drop = **{acc_d_str}**"
             )
 
-    with st.expander("🛡️ Section 8: MITRE ATLAS Threat Framework Mapping", expanded=False):
+    with st.expander("**🛡️ Section 7: MITRE ATLAS Threat Framework Mapping**", expanded=False):
         mitre_info = report_dict.get("mitre_atlas_mapping", {})
         if mitre_info:
             for atk_k, m_data in mitre_info.items():
@@ -3506,7 +3631,7 @@ elif stage == "report":
                 """
             )
 
-    with st.expander("🛠️ Section 9: Model Hardening Engine & Applied Mitigations (M7)", expanded=True):
+    with st.expander("**🛠️ Section 8: Model Hardening & Applied Mitigations**", expanded=True):
         hard_data = report_dict.get("hardening_results", {})
         st.markdown(
             f"""
@@ -3520,7 +3645,7 @@ elif stage == "report":
             st.markdown("##### Candidate Evaluation Attempts:")
             st.table(pd.DataFrame(attempts))
 
-    with st.expander("📈 Section 11 & 12: Empirical Re-Test & Robustness Comparison (M8)", expanded=True):
+    with st.expander("**📈 Section 9: Empirical Re-Test & Robustness Comparison**", expanded=True):
         bva = report_dict.get("before_vs_after", {})
         if bva:
             st.markdown("##### Before vs. After Hardening Performance:")
@@ -3556,7 +3681,18 @@ elif stage == "report":
         else:
             st.info("No comparative re-test data available.")
 
-    with st.expander("⏱️ Section 13: Execution Performance & Hardware Telemetry (M9)", expanded=False):
+    with st.expander("**📉 Section 10: Defense Evaluation Analysis**", expanded=True):
+        rep_rows, rep_sub = extract_analysis_data_from_session()
+        if not rep_rows and active_sid:
+            rep_rows, rep_sub = extract_analysis_data_from_scan(active_sid)
+        if rep_rows:
+            render_evaluated_defenses_table(rep_rows)
+            st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
+            render_analysis_charts(rep_rows, rep_sub, key_prefix="report_analysis")
+        else:
+            st.info("Run Defense & Hardening to include Defense Evaluation Analysis charts in this report.")
+
+    with st.expander("**⏱️ Section 11: Execution Performance & Hardware Telemetry**", expanded=False):
         exec_perf = report_dict.get("execution_summary", {}) or {}
         tot_time = exec_perf.get("total_elapsed_seconds") or exec_perf.get("total_time_seconds", 0.0)
         pipe_status = exec_perf.get("overall_status") or exec_perf.get("pipeline_status", "SUCCESS")
@@ -3568,7 +3704,7 @@ elif stage == "report":
             """
         )
 
-    with st.expander("💡 Section 14: Strategic Security Recommendations & Action Plan", expanded=True):
+    with st.expander("**💡 Section 12: Strategic Security Recommendations & Action Plan**", expanded=True):
         recs = report_dict.get("recommendations", [])
         if recs:
             for idx, r in enumerate(recs, 1):
@@ -3576,25 +3712,6 @@ elif stage == "report":
         else:
             st.markdown("• Maintain deployed input smoothing and sanitization pre-inference filters.")
             st.markdown("• Integrate multi-step PGD adversarial perturbations into continuous CI/CD evaluation.")
-
-    with st.expander("📜 Section 15: Final Security Attestation & Certification", expanded=False):
-        final_sec = report_dict.get("final_security_summary", {})
-        st.markdown(
-            f"""
-            <div class="modern-card card-accent-emerald" style="padding: 1rem;">
-                <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 0.3rem;">
-                    AI Security Assurance Attestation
-                </div>
-                <div style="font-size: 0.85rem; color: var(--text-secondary);">
-                    This report verifies that the evaluated model has completed empirical adversarial robustness testing under the security framework. Hardening filters have been evaluated and benchmarked for deployment readiness.
-                </div>
-                <div style="margin-top: 0.6rem; font-size: 0.8rem; color: var(--text-secondary);">
-                    Scan ID: <strong>{rep_id}</strong> • Certified: <strong>{rep_time}</strong>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
 
     st.markdown("---")
 
@@ -3691,4 +3808,11 @@ elif stage == "history":
 # ==============================================================================
 elif stage == "comparison":
     render_comparison_view()
+
+
+# ==============================================================================
+# STAGE 10: ANALYSIS (Defense Performance & Selection Visualizations)
+# ==============================================================================
+elif stage == "analysis":
+    render_analysis_view()
 

@@ -86,6 +86,7 @@ def set_workflow_stage(stage: str) -> None:
         "xai_analysis",
         "defense_config",
         "defense_results",
+        "analysis",
         "report",
         "history",
         "comparison",

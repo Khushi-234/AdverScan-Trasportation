@@ -63,6 +63,7 @@ class HardeningEngine:
         context: Optional[Any] = None,
         max_attempts: Optional[int] = None,
         fallback_to_best: bool = False,
+        evaluate_all: bool = False,
         **kwargs: Any,
     ) -> HardeningResult:
         """
@@ -197,6 +198,7 @@ class HardeningEngine:
             )
 
         attempts: List[DefenseAttemptResult] = []
+        accepted_candidates: List[tuple] = []
         any_improved: bool = False
         after_metrics: Dict[str, Any] = {}
 
@@ -281,8 +283,11 @@ class HardeningEngine:
             if attempt.is_improved:
                 any_improved = True
 
-            # Rule 5: If defense satisfies acceptance thresholds, accept it and STOP the defense loop!
+            # Rule 5: If defense satisfies acceptance thresholds
             if attempt.improvement_sufficient:
+                if evaluate_all:
+                    accepted_candidates.append((candidate, attempt, cand_result, after_metrics))
+                    continue
                 cand_result.selected_defense = candidate
                 cand_result.defense_attempts = attempts
                 cand_result.num_attempts = len(attempts)
@@ -304,6 +309,37 @@ class HardeningEngine:
                     cand_result.hardened_model.remove_hook()
                 except Exception:
                     pass
+
+        # When evaluate_all=True and at least one candidate met all thresholds, pick the strongest accepted candidate
+        if accepted_candidates:
+            best_cand, best_att, best_res, best_after = max(
+                accepted_candidates,
+                key=lambda item: (
+                    item[1].vuln_score_improvement or 0.0,
+                    item[1].asr_reduction or 0.0,
+                    -(item[1].clean_accuracy_drop or 0.0),
+                ),
+            )
+            for cand_name, _, cand_res_obj, _ in accepted_candidates:
+                if cand_name != best_cand and hasattr(cand_res_obj.hardened_model, "remove_hook") and callable(cand_res_obj.hardened_model.remove_hook):
+                    try:
+                        cand_res_obj.hardened_model.remove_hook()
+                    except Exception:
+                        pass
+            best_res.selected_defense = best_cand
+            best_res.defense_attempts = attempts
+            best_res.num_attempts = len(attempts)
+            best_res.is_improved = True
+            best_res.improvement_sufficient = True
+            best_res.status = "accepted"
+            best_res.thresholds = thresh_obj.to_dict()
+            best_res.metrics_before = base_metrics
+            best_res.metrics_after = best_after
+            best_res.recommendations.append(
+                f"Iterative Defense Selection: Evaluated {len(attempts)} candidate(s) and selected best accepted defense "
+                f"'{best_cand}' (satisfied acceptance thresholds: {best_att.reason})."
+            )
+            return best_res
 
         # Rule 9: If no candidate satisfies acceptance criteria, check if fallback to most effective defense is enabled
         if fallback_to_best and attempts:
@@ -414,6 +450,7 @@ class HardeningEngine:
         latency_sensitive: Optional[bool] = None,
         candidate_defenses: Optional[List[str]] = None,
         fallback_to_best: bool = False,
+        evaluate_all: bool = False,
         **kwargs: Any,
     ) -> HardeningResult:
         """
@@ -466,6 +503,7 @@ class HardeningEngine:
                 eval_fn=eval_fn,
                 latency_sensitive=latency_sensitive,
                 fallback_to_best=fallback_to_best,
+                evaluate_all=evaluate_all,
                 **kwargs,
             )
 
