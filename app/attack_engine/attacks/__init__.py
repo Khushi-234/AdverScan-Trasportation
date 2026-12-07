@@ -1,5 +1,5 @@
 """
-Adversarial attacks package for the AdverScan framework (Image Domain).
+Adversarial attacks package for the platform framework.
 """
 
 from app.attack_engine.attacks.base_attack import BaseAttack

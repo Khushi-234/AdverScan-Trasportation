@@ -1,5 +1,5 @@
 """
-Adversarial Attack Engine Module for AdverScan.
+Adversarial Attack Engine Module.
 """
 
 from app.attack_engine.attacks.base_attack import BaseAttack
@@ -29,6 +29,13 @@ from app.attack_engine.attack_selector import (
 )
 from app.attack_engine.attack_executor import execute_attack
 from app.attack_engine.attack_engine import AttackEngine, run_attack_pipeline
+from app.attack_engine.parameter_registry import (
+    ParameterSpec,
+    get_attack_param_specs,
+    get_supported_attacks,
+    validate_attack_params,
+    prepare_attack_config,
+)
 
 __all__ = [
     "BaseAttack",
@@ -55,4 +62,9 @@ __all__ = [
     "execute_attack",
     "AttackEngine",
     "run_attack_pipeline",
+    "ParameterSpec",
+    "get_attack_param_specs",
+    "get_supported_attacks",
+    "validate_attack_params",
+    "prepare_attack_config",
 ]

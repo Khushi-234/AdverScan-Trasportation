@@ -1,0 +1,1176 @@
+/* ============================================================
+   SHARED BASE STYLES
+   File: styles/base.css
+
+   All colors are controlled through theme variables.
+   Do not hardcode dark or light colors in shared components.
+   ============================================================ */
+
+/* ============================================================
+   1. GLOBAL APPLICATION BACKGROUND
+   ============================================================ */
+
+html,
+body,
+.stApp,
+.stApp>header,
+header[data-testid="stHeader"],
+div[data-testid="stToolbar"],
+div[data-testid="stAppViewContainer"],
+div[data-testid="stAppViewBlockContainer"],
+div[data-testid="stMain"],
+div[data-testid="stMainBlockContainer"],
+.main,
+main,
+.block-container,
+div[data-testid="stBottom"],
+footer {
+    background-color: var(--app-bg) !important;
+    color: var(--text-primary) !important;
+}
+
+/* Main application container */
+
+.stApp {
+    color: var(--text-primary) !important;
+}
+
+.block-container {
+    padding-top: 2rem !important;
+    padding-bottom: 3rem !important;
+    max-width: 100% !important;
+}
+
+/* Header & Sidebar toggle controls */
+header[data-testid="stHeader"] button,
+header[data-testid="stHeader"] svg,
+header[data-testid="stHeader"] span,
+button[data-testid="stSidebarCollapsedControl"],
+button[data-testid="stSidebarCollapseButton"],
+div[data-testid="stSidebarCollapseButton"],
+.e149qiiz5,
+.st-emotion-cache-jma0kd {
+    color: var(--text-primary) !important;
+}
+
+button[data-testid="stSidebarCollapsedControl"] svg,
+button[data-testid="stSidebarCollapseButton"] svg,
+.e149qiiz5 svg,
+.st-emotion-cache-jma0kd svg {
+    fill: currentColor !important;
+    stroke: currentColor !important;
+}
+
+
+/* ============================================================
+   2. SIDEBAR
+   ============================================================ */
+
+section[data-testid="stSidebar"],
+section[data-testid="stSidebar"]>div,
+div[data-testid="stSidebarContent"],
+div[data-testid="stSidebarUserContent"],
+div[data-testid="stSidebarHeader"] {
+    background: var(--sidebar-bg) !important;
+    background-color: var(--sidebar-bg) !important;
+    color: var(--text-primary) !important;
+}
+
+section[data-testid="stSidebar"] {
+    border-right: 1px solid var(--border-color) !important;
+}
+
+section[data-testid="stSidebar"]>div {
+    border-right: 1px solid var(--border-color) !important;
+}
+
+/* Sidebar text */
+
+section[data-testid="stSidebar"] p,
+section[data-testid="stSidebar"] span,
+section[data-testid="stSidebar"] label,
+section[data-testid="stSidebar"] .stMarkdown {
+    color: var(--text-secondary) !important;
+}
+
+/* Sidebar branding */
+
+.sidebar-brand {
+    color: var(--text-primary) !important;
+    font-weight: 700;
+}
+
+.sidebar-brand .brand-icon {
+    color: var(--accent-color) !important;
+}
+
+.sidebar-brand .brand-subtitle {
+    color: var(--accent-color) !important;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.sidebar-section-title {
+    color: var(--text-primary) !important;
+    font-weight: 700;
+}
+
+/* Assessment session */
+
+.assessment-session {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-left: 4px solid var(--accent-color) !important;
+    border-radius: 10px;
+    padding: 14px;
+    color: var(--text-primary) !important;
+}
+
+.assessment-session .status-idle {
+    background: var(--badge-emerald-bg) !important;
+    color: var(--badge-emerald-text) !important;
+    border: 1px solid var(--badge-emerald-border) !important;
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-weight: 700;
+}
+
+.sidebar-version {
+    color: var(--text-muted) !important;
+    border-top: 1px solid var(--border-color);
+    padding-top: 12px;
+}
+
+/* ============================================================
+   3. TYPOGRAPHY
+   ============================================================ */
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.stMarkdown h1,
+.stMarkdown h2,
+.stMarkdown h3,
+.stMarkdown h4,
+.stMarkdown h5,
+.stMarkdown h6 {
+    color: var(--text-primary) !important;
+    font-weight: 700;
+}
+
+p,
+.stMarkdown p,
+div[data-testid="stMarkdownContainer"] p {
+    color: var(--text-secondary) !important;
+}
+
+label,
+div[data-testid="stWidgetLabel"] label,
+div[data-testid="stWidgetLabel"] p,
+div[data-testid="stWidgetLabel"] span {
+    color: var(--text-primary) !important;
+    font-weight: 600;
+}
+
+.stCaption,
+small,
+[data-testid="stCaptionContainer"] {
+    color: var(--text-muted) !important;
+}
+
+hr {
+    border-color: var(--border-color) !important;
+}
+
+/* Avoid forcing every span to the same color.
+   This allows badges and custom status labels to work. */
+
+/* ============================================================
+   4. MODERN CARDS & RESULT METRICS
+   ============================================================ */
+
+.modern-card {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 18px;
+    padding: 1.1rem 1.3rem;
+    box-shadow: var(--card-rim, inset 0 1px 0 rgba(255, 255, 255, 0.08)), var(--card-shadow);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.22s ease,
+        box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    margin-bottom: 0.85rem;
+    color: var(--text-primary) !important;
+    position: relative;
+    overflow: hidden;
+    --card-orb-color: rgba(14, 165, 233, 0.14);
+}
+
+.modern-card > * {
+    position: relative;
+    z-index: 1;
+}
+
+.modern-card::after {
+    content: "";
+    position: absolute;
+    top: -32px;
+    right: -32px;
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, var(--card-orb-color), transparent 72%);
+    pointer-events: none;
+    z-index: 0;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.modern-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--border-focus) !important;
+    box-shadow: var(--card-shadow-hover);
+}
+
+.modern-card:hover::after {
+    transform: scale(1.12);
+}
+
+.modern-card h2,
+.modern-card h3,
+.modern-card h4 {
+    color: var(--text-primary) !important;
+}
+
+.modern-card p {
+    color: var(--text-secondary) !important;
+}
+
+/* Highlighted result cards with distinct accent top-borders and ambient sheens */
+
+.card-accent-cyan {
+    border-top: 4px solid var(--accent-cyan) !important;
+    background: var(--card-accent-cyan-bg, var(--card-bg)) !important;
+    box-shadow: var(--card-accent-cyan-shadow, var(--card-shadow)) !important;
+    --card-orb-color: rgba(34, 211, 238, 0.22);
+}
+
+.card-accent-cyan:hover {
+    border-color: var(--accent-cyan) !important;
+    box-shadow: var(--card-accent-cyan-shadow-hover, var(--card-shadow-hover)) !important;
+}
+
+.card-accent-emerald {
+    border-top: 4px solid var(--accent-emerald) !important;
+    background: var(--card-accent-emerald-bg, var(--card-bg)) !important;
+    box-shadow: var(--card-accent-emerald-shadow, var(--card-shadow)) !important;
+    --card-orb-color: rgba(52, 211, 153, 0.22);
+}
+
+.card-accent-emerald:hover {
+    border-color: var(--accent-emerald) !important;
+    box-shadow: var(--card-accent-emerald-shadow-hover, var(--card-shadow-hover)) !important;
+}
+
+.card-accent-violet {
+    border-top: 4px solid var(--accent-violet) !important;
+    background: var(--card-accent-violet-bg, var(--card-bg)) !important;
+    box-shadow: var(--card-accent-violet-shadow, var(--card-shadow)) !important;
+    --card-orb-color: rgba(167, 139, 250, 0.24);
+}
+
+.card-accent-violet:hover {
+    border-color: var(--accent-violet) !important;
+    box-shadow: var(--card-accent-violet-shadow-hover, var(--card-shadow-hover)) !important;
+}
+
+.card-accent-amber {
+    border-top: 4px solid var(--accent-amber) !important;
+    background: var(--card-accent-amber-bg, var(--card-bg)) !important;
+    box-shadow: var(--card-accent-amber-shadow, var(--card-shadow)) !important;
+    --card-orb-color: rgba(251, 191, 36, 0.22);
+}
+
+.card-accent-amber:hover {
+    border-color: var(--accent-amber) !important;
+    box-shadow: var(--card-accent-amber-shadow-hover, var(--card-shadow-hover)) !important;
+}
+
+.card-accent-rose {
+    border-top: 4px solid var(--accent-rose) !important;
+    background: var(--card-accent-rose-bg, var(--card-bg)) !important;
+    box-shadow: var(--card-accent-rose-shadow, var(--card-shadow)) !important;
+    --card-orb-color: rgba(251, 113, 133, 0.22);
+}
+
+.card-accent-rose:hover {
+    border-color: var(--accent-rose) !important;
+    box-shadow: var(--card-accent-rose-shadow-hover, var(--card-shadow-hover)) !important;
+}
+
+.card-accent-indigo {
+    border-top: 4px solid var(--accent-indigo) !important;
+    background: var(--card-accent-indigo-bg, var(--card-bg)) !important;
+    box-shadow: var(--card-accent-indigo-shadow, var(--card-shadow)) !important;
+    --card-orb-color: rgba(129, 140, 248, 0.22);
+}
+
+.card-accent-indigo:hover {
+    border-color: var(--accent-indigo) !important;
+    box-shadow: var(--card-accent-indigo-shadow-hover, var(--card-shadow-hover)) !important;
+}
+
+/* ============================================================
+   5. HERO BANNER AND SECTION BANNERS
+   ============================================================ */
+
+.hero-banner {
+    background: var(--hero-bg) !important;
+    border: 1px solid var(--hero-border) !important;
+    border-radius: 14px;
+    padding: 2rem;
+    margin-bottom: 2rem;
+    color: var(--text-primary) !important;
+    box-shadow: var(--card-shadow);
+}
+
+.hero-banner h1,
+.hero-banner h2 {
+    color: var(--text-primary) !important;
+}
+
+.hero-banner p {
+    color: var(--text-secondary) !important;
+}
+
+.section-banner {
+    background: var(--banner-bg) !important;
+    border: 1px solid var(--banner-border) !important;
+    border-left: 4px solid var(--border-focus) !important;
+    border-radius: 8px;
+    padding: 0.85rem 1.25rem;
+    margin: 1.25rem 0 1rem 0;
+}
+
+.section-banner h3 {
+    margin: 0;
+    font-size: 1.15rem;
+    color: var(--text-primary) !important;
+}
+
+.section-banner p {
+    margin: 0.2rem 0 0 0;
+    font-size: 0.85rem;
+    color: var(--text-muted) !important;
+}
+
+/* ============================================================
+   6. MODEL INFORMATION COMPONENTS
+   ============================================================ */
+
+.model-summary-card,
+.model-architecture,
+.model-modality,
+.model-telemetry {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 14px;
+    box-shadow: var(--card-shadow);
+    color: var(--text-primary) !important;
+}
+
+.model-summary-card {
+    border-left: 4px solid var(--accent-color) !important;
+}
+
+.model-architecture {
+    border-left: 4px solid var(--accent-emerald) !important;
+}
+
+.model-modality {
+    border-left: 4px solid var(--accent-cyan) !important;
+}
+
+.model-telemetry {
+    border-left: 4px solid var(--accent-violet) !important;
+}
+
+.model-summary-card h2,
+.model-summary-card h3,
+.model-summary-card h4,
+.model-architecture h3,
+.model-modality h3,
+.model-telemetry h3 {
+    color: var(--text-primary) !important;
+}
+
+.model-summary-card strong,
+.model-architecture strong,
+.model-modality strong,
+.model-telemetry strong {
+    color: var(--accent-color) !important;
+}
+
+.model-summary-card .section-heading {
+    color: var(--accent-color) !important;
+    font-weight: 700;
+}
+
+.model-summary-card .model-value {
+    color: var(--text-primary) !important;
+    font-weight: 600;
+}
+
+/* ============================================================
+   7. ATTACK DISCOVERY COMPONENTS
+   ============================================================ */
+
+.target-model-card {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-left: 4px solid var(--accent-emerald) !important;
+    border-radius: 12px;
+    padding: 18px;
+    margin: 14px 0;
+    box-shadow: var(--card-shadow);
+    color: var(--text-primary) !important;
+}
+
+.target-model-card h2,
+.target-model-card h3,
+.target-model-card h4 {
+    color: var(--text-primary) !important;
+}
+
+.target-model-card strong {
+    color: var(--accent-color) !important;
+}
+
+.threat-model-banner {
+    background: var(--explainer-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-left: 4px solid var(--accent-emerald) !important;
+    border-radius: 10px;
+    padding: 15px;
+    color: var(--text-primary) !important;
+}
+
+.threat-model-banner strong {
+    color: var(--accent-color) !important;
+}
+
+.domain-context-banner {
+    background: var(--banner-bg) !important;
+    border: 1px solid var(--banner-border) !important;
+    border-left: 4px solid var(--border-focus) !important;
+    border-radius: 8px;
+    padding: 14px;
+    color: var(--text-secondary) !important;
+}
+
+/* ============================================================
+   8. METRICS AND STATISTICS
+   ============================================================ */
+
+div[data-testid="stMetric"] {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 12px !important;
+    padding: 1rem !important;
+    box-shadow: var(--card-shadow) !important;
+}
+
+div[data-testid="stMetricValue"] {
+    color: var(--text-primary) !important;
+    font-weight: 700 !important;
+}
+
+div[data-testid="stMetricLabel"] {
+    color: var(--text-muted) !important;
+    font-weight: 600 !important;
+}
+
+.stat-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--stat-label-color, var(--text-muted)) !important;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.4rem;
+}
+
+.stat-value {
+    font-size: 1.85rem;
+    font-weight: 800;
+    color: var(--text-primary) !important;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+}
+
+.stat-subtext {
+    font-size: 0.86rem;
+    color: var(--text-secondary) !important;
+    margin-top: 0.4rem;
+    line-height: 1.4;
+}
+
+.stat-subtext strong {
+    color: var(--text-primary) !important;
+    font-weight: 700;
+}
+
+/* ============================================================
+   9. PARAMETER GUIDANCE
+   ============================================================ */
+
+.param-explainer {
+    background: var(--explainer-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-left: 3px solid var(--explainer-border) !important;
+    border-radius: 6px;
+    padding: 0.75rem 1rem;
+    margin: 0.5rem 0 1rem 0;
+    font-size: 0.85rem;
+    color: var(--explainer-text) !important;
+    line-height: 1.45;
+}
+
+.param-explainer strong {
+    color: var(--accent-color) !important;
+}
+
+.param-impact {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.82rem;
+    color: var(--text-muted) !important;
+}
+
+/* ============================================================
+   10. STATUS BADGES
+   ============================================================ */
+
+.badge-status {
+    display: inline-block;
+    padding: 0.25rem 0.65rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.025em;
+    text-align: center;
+}
+
+.badge-cyan {
+    background: var(--badge-cyan-bg) !important;
+    color: var(--badge-cyan-text) !important;
+    border: 1px solid var(--badge-cyan-border) !important;
+}
+
+.badge-emerald {
+    background: var(--badge-emerald-bg) !important;
+    color: var(--badge-emerald-text) !important;
+    border: 1px solid var(--badge-emerald-border) !important;
+}
+
+.badge-rose {
+    background: var(--badge-rose-bg) !important;
+    color: var(--badge-rose-text) !important;
+    border: 1px solid var(--badge-rose-border) !important;
+}
+
+.badge-amber {
+    background: var(--badge-amber-bg) !important;
+    color: var(--badge-amber-text) !important;
+    border: 1px solid var(--badge-amber-border) !important;
+}
+
+.badge-violet {
+    background: var(--badge-violet-bg) !important;
+    color: var(--badge-violet-text) !important;
+    border: 1px solid var(--badge-violet-border) !important;
+}
+
+.risk-badge,
+.info-badge,
+.oval-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.38rem 0.9rem;
+    border-radius: 9999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.25;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    white-space: nowrap;
+}
+
+.risk-critical,
+.risk-high {
+    background: var(--badge-rose-bg) !important;
+    color: var(--badge-rose-text) !important;
+    border: 1px solid var(--badge-rose-border) !important;
+}
+
+.risk-medium {
+    background: var(--badge-amber-bg) !important;
+    color: var(--badge-amber-text) !important;
+    border: 1px solid var(--badge-amber-border) !important;
+}
+
+.risk-low {
+    background: var(--badge-emerald-bg) !important;
+    color: var(--badge-emerald-text) !important;
+    border: 1px solid var(--badge-emerald-border) !important;
+}
+
+.info-badge {
+    background: var(--badge-cyan-bg) !important;
+    color: var(--badge-cyan-text) !important;
+    border: 1px solid var(--badge-cyan-border) !important;
+}
+
+.oval-pill-violet {
+    background: var(--badge-violet-bg) !important;
+    color: var(--badge-violet-text) !important;
+    border: 1px solid var(--badge-violet-border) !important;
+}
+
+.oval-pill-rose {
+    background: var(--badge-rose-bg) !important;
+    color: var(--badge-rose-text) !important;
+    border: 1px solid var(--badge-rose-border) !important;
+}
+
+.oval-pill-amber {
+    background: var(--badge-amber-bg) !important;
+    color: var(--badge-amber-text) !important;
+    border: 1px solid var(--badge-amber-border) !important;
+}
+
+.oval-pill-emerald {
+    background: var(--badge-emerald-bg) !important;
+    color: var(--badge-emerald-text) !important;
+    border: 1px solid var(--badge-emerald-border) !important;
+}
+
+.oval-pill-cyan {
+    background: var(--badge-cyan-bg) !important;
+    color: var(--badge-cyan-text) !important;
+    border: 1px solid var(--badge-cyan-border) !important;
+}
+
+/* Floating Context Metric Tiles (pipeline-pill style) */
+.context-metric-grid {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    align-items: stretch;
+}
+
+.context-metric-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 122px;
+    padding: 0.6rem 1.1rem;
+    border-radius: 14px;
+    text-align: center;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    box-shadow: var(--card-rim, inset 0 1px 0 rgba(255, 255, 255, 0.08)), 0 6px 18px -4px rgba(0, 0, 0, 0.25);
+}
+
+.context-metric-tile:hover {
+    transform: translateY(-2px);
+}
+
+.context-metric-tile .tile-label {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-primary) !important;
+    letter-spacing: 0.01em;
+    line-height: 1.25;
+}
+
+.context-metric-tile .tile-value {
+    font-size: 0.92rem;
+    font-weight: 800;
+    margin-top: 0.2rem;
+    line-height: 1.2;
+}
+
+.tile-emerald {
+    background: var(--badge-emerald-bg) !important;
+    border: 1.5px solid var(--accent-emerald) !important;
+    box-shadow: 0 6px 18px -4px rgba(16, 185, 129, 0.24) !important;
+}
+.tile-emerald .tile-value {
+    color: var(--badge-emerald-text) !important;
+}
+
+.tile-amber {
+    background: var(--badge-amber-bg) !important;
+    border: 1.5px solid var(--accent-amber) !important;
+    box-shadow: 0 6px 18px -4px rgba(245, 158, 11, 0.24) !important;
+}
+.tile-amber .tile-value {
+    color: var(--badge-amber-text) !important;
+}
+
+.tile-rose {
+    background: var(--badge-rose-bg) !important;
+    border: 1.5px solid var(--accent-rose) !important;
+    box-shadow: 0 6px 18px -4px rgba(244, 63, 94, 0.24) !important;
+}
+.tile-rose .tile-value {
+    color: var(--badge-rose-text) !important;
+}
+
+.tile-violet {
+    background: var(--badge-violet-bg) !important;
+    border: 1.5px solid var(--accent-violet) !important;
+    box-shadow: 0 6px 18px -4px rgba(139, 92, 246, 0.24) !important;
+}
+.tile-violet .tile-value {
+    color: var(--badge-violet-text) !important;
+}
+
+.tile-cyan {
+    background: var(--badge-cyan-bg) !important;
+    border: 1.5px solid var(--accent-cyan) !important;
+    box-shadow: 0 6px 18px -4px rgba(6, 182, 212, 0.24) !important;
+}
+.tile-cyan .tile-value {
+    color: var(--badge-cyan-text) !important;
+}
+
+/* ============================================================
+   11. INPUTS AND TEXT AREAS
+   ============================================================ */
+
+[data-baseweb="input"],
+[data-baseweb="base-input"],
+.stTextInput>div>div>input,
+.stNumberInput>div>div>input,
+.stTextArea>div>div>textarea,
+[data-baseweb="textarea"] {
+    background: var(--input-bg) !important;
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+    border-color: var(--border-color) !important;
+    border-radius: 8px !important;
+}
+
+.stTextInput input,
+.stNumberInput input,
+.stTextArea textarea {
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+    caret-color: var(--accent-color);
+}
+
+.stTextInput input::placeholder,
+.stTextArea textarea::placeholder {
+    color: var(--text-muted) !important;
+    -webkit-text-fill-color: var(--text-muted) !important;
+}
+
+.stTextInput>div>div>input:focus,
+.stNumberInput>div>div>input:focus,
+.stTextArea textarea:focus {
+    border-color: var(--border-focus) !important;
+    box-shadow: 0 0 0 1px var(--border-focus) !important;
+}
+
+/* ============================================================
+   12. SELECTBOXES AND DROPDOWNS
+   ============================================================ */
+
+[data-baseweb="select"]>div {
+    background: var(--input-bg) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-color) !important;
+    border-radius: 8px !important;
+}
+
+[data-baseweb="select"] * {
+    color: var(--text-primary) !important;
+    -webkit-text-fill-color: var(--text-primary) !important;
+}
+
+[data-baseweb="popover"],
+[data-baseweb="menu"],
+ul[role="listbox"] {
+    background: var(--card-bg) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+    box-shadow: var(--card-shadow) !important;
+}
+
+[data-baseweb="menu"] li,
+ul[role="listbox"] li {
+    background: var(--card-bg) !important;
+    color: var(--text-primary) !important;
+}
+
+[data-baseweb="menu"] li:hover,
+ul[role="listbox"] li:hover,
+[data-baseweb="menu"] li[aria-selected="true"],
+ul[role="listbox"] li[aria-selected="true"] {
+    background: var(--card-bg-hover) !important;
+    color: var(--accent-color) !important;
+}
+
+/* ============================================================
+   13. RADIO BUTTONS, CHECKBOXES AND SLIDERS
+   ============================================================ */
+
+[data-testid="stRadio"] label,
+[data-testid="stCheckbox"] label,
+[data-testid="stRadio"] p,
+[data-testid="stCheckbox"] p,
+[data-testid="stSlider"] label {
+    color: var(--text-primary) !important;
+}
+
+[data-testid="stCheckbox"] input,
+[data-testid="stRadio"] input {
+    accent-color: var(--accent-color);
+}
+
+[data-testid="stSlider"] [role="slider"] {
+    background: var(--accent-color) !important;
+}
+
+/* ============================================================
+   14. BUTTONS
+   ============================================================ */
+
+.stButton>button,
+button[data-testid="baseButton-primary"],
+button[data-testid="baseButton-secondary"] {
+    border-radius: 8px !important;
+    font-weight: 600 !important;
+    transition: all 0.2s ease !important;
+}
+
+.stButton>button[kind="primary"],
+button[data-testid="baseButton-primary"] {
+    background: var(--button-bg) !important;
+    color: var(--button-text) !important;
+    border: 1px solid var(--button-bg) !important;
+}
+
+.stButton>button[kind="primary"]:hover,
+button[data-testid="baseButton-primary"]:hover {
+    background: var(--button-hover) !important;
+    border-color: var(--button-hover) !important;
+    color: var(--button-text) !important;
+    box-shadow: var(--card-shadow-hover);
+}
+
+.stButton>button[kind="secondary"],
+button[data-testid="baseButton-secondary"],
+.stButton>button:not([kind="primary"]) {
+    background: var(--button-secondary-bg) !important;
+    color: var(--button-secondary-text) !important;
+    border: 1px solid var(--button-secondary-border) !important;
+}
+
+.stButton>button[kind="secondary"] p,
+.stButton>button[kind="secondary"] span,
+button[data-testid="baseButton-secondary"] p,
+button[data-testid="baseButton-secondary"] span,
+.stButton>button:not([kind="primary"]) p,
+.stButton>button:not([kind="primary"]) span {
+    color: inherit !important;
+    -webkit-text-fill-color: currentColor !important;
+}
+
+.stButton>button:not([kind="primary"]):hover,
+button[data-testid="baseButton-secondary"]:hover {
+    background: var(--button-secondary-hover, var(--card-bg-hover)) !important;
+    border-color: var(--border-focus) !important;
+    color: var(--button-secondary-text) !important;
+}
+
+/* ============================================================
+   15. TABLES AND DATAFRAMES
+   ============================================================ */
+
+table,
+[data-testid="stTable"],
+.stTable {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    background: var(--card-bg) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+}
+
+table th,
+[data-testid="stTable"] th {
+    background: var(--card-bg-hover, #f1f5f9) !important;
+    color: var(--text-primary) !important;
+    padding: 0.7rem 0.9rem !important;
+    border-bottom: 2px solid var(--border-color) !important;
+    font-size: 0.85rem !important;
+    font-weight: 700 !important;
+    text-align: left !important;
+}
+
+table td,
+[data-testid="stTable"] td {
+    padding: 0.7rem 0.9rem !important;
+    border-bottom: 1px solid var(--border-color) !important;
+    color: var(--text-primary) !important;
+    font-size: 0.88rem !important;
+    background: var(--card-bg) !important;
+}
+
+table tbody tr:hover td,
+[data-testid="stTable"] tbody tr:hover td {
+    background: var(--card-bg-hover) !important;
+}
+
+div[data-testid="stDataFrame"],
+div[data-testid="stDataFrameResizable"] {
+    border: 1px solid var(--border-color) !important;
+    border-radius: 8px !important;
+}
+
+
+/* ============================================================
+   16. ALERTS
+   ============================================================ */
+
+div[data-testid="stAlert"] {
+    background: var(--card-bg) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 8px !important;
+}
+
+div[data-testid="stAlert"] p {
+    color: var(--text-secondary) !important;
+}
+
+/* ============================================================
+   17. EXPANDERS
+   ============================================================ */
+
+div[data-testid="stExpander"] {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin-bottom: 0.65rem !important;
+}
+
+div[data-testid="stExpander"] details {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 12px !important;
+}
+
+div[data-testid="stExpander"] details summary {
+    background: var(--card-bg) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+    border-left: 4px solid var(--accent-color) !important;
+    border-radius: 12px !important;
+    padding: 0.9rem 1.2rem !important;
+    box-shadow: var(--card-rim, inset 0 1px 0 rgba(255, 255, 255, 0.06)), 0 4px 14px -4px rgba(0, 0, 0, 0.18) !important;
+    transition: background 0.18s ease, border-color 0.18s ease, border-radius 0.15s ease !important;
+    list-style: none !important;
+}
+
+div[data-testid="stExpander"] details summary:hover {
+    background: var(--card-bg-hover) !important;
+    border-color: var(--border-focus) !important;
+    border-left-color: var(--accent-hover, var(--accent-color)) !important;
+}
+
+div[data-testid="stExpander"] details summary > span {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    gap: 0.75rem !important;
+}
+
+div[data-testid="stExpander"] details summary > span > div {
+    order: 1 !important;
+    flex: 1 1 auto !important;
+}
+
+div[data-testid="stExpander"] details summary > span > span[data-testid="stIconMaterial"],
+div[data-testid="stExpander"] details summary > span > svg,
+div[data-testid="stExpander"] details summary > span > span:first-child:has(svg) {
+    order: 2 !important;
+    margin-left: auto !important;
+    flex-shrink: 0 !important;
+}
+
+div[data-testid="stExpander"] details summary p,
+div[data-testid="stExpander"] details summary [data-testid="stMarkdownContainer"] p,
+div[data-testid="stExpander"] details summary [data-testid="stMarkdownContainer"] strong {
+    color: var(--text-primary) !important;
+    font-size: 1.22rem !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.015em !important;
+    line-height: 1.35 !important;
+    margin: 0 !important;
+}
+
+div[data-testid="stExpander"] details summary span[data-testid="stIconMaterial"] {
+    font-size: 1.5rem !important;
+    color: var(--accent-color) !important;
+}
+
+/* Analysis & Report Floating Cyber Chart Cards */
+[class*="st-key-"][class*="_card_1"],
+[class*="st-key-"][class*="_card_2"],
+[class*="st-key-"][class*="_card_3"],
+[class*="st-key-"][class*="_card_4"],
+[class*="st-key-"][class*="_card_5"] {
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 18px !important;
+    padding: 1.25rem 1.4rem !important;
+    box-shadow: var(--card-rim, inset 0 1px 0 rgba(255, 255, 255, 0.08)), var(--card-shadow) !important;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease !important;
+    margin-bottom: 1.15rem !important;
+}
+
+[class*="st-key-"][class*="_card_1"] {
+    border-top: 4px solid var(--accent-cyan) !important;
+    background: var(--card-accent-cyan-bg, var(--card-bg)) !important;
+}
+
+[class*="st-key-"][class*="_card_2"] {
+    border-top: 4px solid var(--accent-emerald) !important;
+    background: var(--card-accent-emerald-bg, var(--card-bg)) !important;
+}
+
+[class*="st-key-"][class*="_card_3"] {
+    border-top: 4px solid var(--accent-violet) !important;
+    background: var(--card-accent-violet-bg, var(--card-bg)) !important;
+}
+
+[class*="st-key-"][class*="_card_4"] {
+    border-top: 4px solid var(--accent-amber, #f59e0b) !important;
+    background: var(--card-accent-cyan-bg, var(--card-bg)) !important;
+}
+
+[class*="st-key-"][class*="_card_5"] {
+    border-top: 4px solid var(--accent-cyan) !important;
+    background: var(--card-accent-violet-bg, var(--card-bg)) !important;
+}
+
+[class*="st-key-"][class*="_card_1"]:hover,
+[class*="st-key-"][class*="_card_2"]:hover,
+[class*="st-key-"][class*="_card_3"]:hover,
+[class*="st-key-"][class*="_card_4"]:hover,
+[class*="st-key-"][class*="_card_5"]:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--card-shadow-hover) !important;
+}
+
+div[data-testid="stExpander"] details:not([open]) > [data-testid="stExpanderDetails"] {
+    display: none !important;
+}
+
+div[data-testid="stExpander"] details[open] summary {
+    background: var(--card-bg-hover) !important;
+    border-radius: 12px 12px 0 0 !important;
+    border-color: var(--border-color) !important;
+    box-shadow: none !important;
+}
+
+div[data-testid="stExpander"] details[open] > [data-testid="stExpanderDetails"] {
+    display: block !important;
+    background: var(--card-bg) !important;
+    border: 1px solid var(--border-color) !important;
+    border-top: none !important;
+    border-radius: 0 0 12px 12px !important;
+    padding: 1.2rem 1.4rem !important;
+    box-shadow: var(--card-shadow) !important;
+    font-size: 0.98rem !important;
+}
+
+div[data-testid="stExpander"] details[open] > [data-testid="stExpanderDetails"] p,
+div[data-testid="stExpander"] details[open] > [data-testid="stExpanderDetails"] li,
+div[data-testid="stExpander"] details[open] > [data-testid="stExpanderDetails"] .param-explainer {
+    font-size: 0.97rem !important;
+    line-height: 1.65 !important;
+}
+
+div[data-testid="stExpander"] details[open] > [data-testid="stExpanderDetails"] table th,
+div[data-testid="stExpander"] details[open] > [data-testid="stExpanderDetails"] table td {
+    font-size: 0.92rem !important;
+    padding: 0.8rem 1rem !important;
+}
+
+/* ============================================================
+   18. CODE BLOCKS
+   ============================================================ */
+
+code {
+    background: var(--explainer-bg) !important;
+    color: var(--accent-color) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 4px;
+    padding: 0.15rem 0.35rem;
+}
+
+pre {
+    background: var(--card-bg) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 6px;
+}
+
+/* ============================================================
+   19. PROGRESS BARS
+   ============================================================ */
+
+div[data-testid="stProgress"]>div {
+    background: var(--border-color) !important;
+}
+
+div[data-testid="stProgress"]>div>div>div>div {
+    background: var(--accent-color) !important;
+}
+
+/* ============================================================
+   20. LINKS AND FOCUS
+   ============================================================ */
+
+a {
+    color: var(--accent-color) !important;
+}
+
+a:hover {
+    color: var(--accent-hover) !important;
+}
+
+*:focus-visible {
+    outline-color: var(--border-focus) !important;
+}
+
+/* ============================================================
+   21. SELECTION
+   ============================================================ */
+
+::selection {
+    background: var(--accent-light);
+    color: var(--accent-dark);
+}
