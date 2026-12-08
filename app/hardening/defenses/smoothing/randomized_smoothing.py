@@ -162,6 +162,7 @@ class RandomizedSmoothingDefense(BaseDefense):
         clip_min: float = 0.0,
         clip_max: float = 1.0,
         output_type: str = "prob",
+        noise_std: Optional[float] = None,
         config: Optional[Dict[str, Any]] = None,
     ) -> None:
         cfg = config or {}
@@ -174,7 +175,8 @@ class RandomizedSmoothingDefense(BaseDefense):
             defense_family=self.defense_family,
         )
 
-        self.sigma = float(cfg.get("sigma", sigma))
+        resolved_sigma = cfg.get("sigma", cfg.get("noise_std", noise_std if noise_std is not None else sigma))
+        self.sigma = float(resolved_sigma)
         self.num_samples = int(cfg.get("num_samples", num_samples))
         self.batch_size = int(cfg.get("batch_size", batch_size))
         self.clip_min = float(cfg.get("clip_min", clip_min))

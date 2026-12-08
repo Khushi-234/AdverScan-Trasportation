@@ -223,14 +223,25 @@ class DefenseSelector:
                 "spatial_smoothing",
             ]
         elif attack in ("cw", "carlini_wagner"):
-            # Optimization L2/Linf attacks: feature denoising, randomized smoothing, confidence rejection
-            primary_pool = [
-                "feature_denoising",
-                "randomized_smoothing",
-                "confidence_rejection",
-                "feature_squeezing",
-                "adversarial_detection",
-            ]
+            if context.input_domain == "image":
+                # Image L2 optimization attacks: spatial/denoising/quantization and smoothing disrupt CW noise
+                primary_pool = [
+                    "image_denoising",
+                    "feature_squeezing",
+                    "median_filter",
+                    "jpeg_compression",
+                    "randomized_smoothing",
+                    "spatial_smoothing",
+                ]
+            else:
+                # Tabular/NLP L2/Linf attacks: feature denoising, randomized smoothing, confidence rejection
+                primary_pool = [
+                    "feature_denoising",
+                    "randomized_smoothing",
+                    "confidence_rejection",
+                    "feature_squeezing",
+                    "adversarial_detection",
+                ]
         else:
             # General / unknown attack fallback guided by iterative vs single-step nature
             if context.is_iterative:
@@ -306,7 +317,11 @@ class DefenseSelector:
         elif defense_key == "prediction_ensemble":
             return {"voting": "soft", "num_views": 3}
         elif defense_key == "randomized_smoothing":
-            return {"sigma": max(eps * 1.5, 0.1), "num_samples": 10 if context.latency_sensitive else 20}
+            if context.attack_name in ("cw", "carlini_wagner"):
+                rs_sigma = round(min(max(eps * 0.25, 0.08), 0.22), 4)
+            else:
+                rs_sigma = round(min(max(eps * 1.5, 0.1), 0.30), 4)
+            return {"sigma": rs_sigma, "num_samples": 10 if context.latency_sensitive else 20}
         elif defense_key == "adversarial_training":
             return {"epochs": 2 if context.max_hardening_time < 120.0 else 3, "lr": 1e-4, "epsilon": max(eps, 0.03), "attack_type": "pgd" if context.is_iterative else "fgsm"}
         elif defense_key == "confidence_rejection":

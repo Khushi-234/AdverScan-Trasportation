@@ -40,21 +40,25 @@ def denoise_total_variation(x: torch.Tensor, weight: float = 0.05, iterations: i
         raise ValueError(
             f"iterations must be a positive integer, got {iterations}"
         )
-    denoised = x.clone().detach().requires_grad_(True)
-    optimizer = torch.optim.SGD([denoised], lr=0.1)
+    # Enable autograd locally so TV optimization still works when called under torch.no_grad()
+    with torch.enable_grad():
+        denoised = x.clone().detach().requires_grad_(True)
+        optimizer = torch.optim.SGD([denoised], lr=0.1)
 
-    for _ in range(iterations):
-        optimizer.zero_grad()
-        # Compute TV penalty: sum of spatial gradients
-        diff_h = torch.abs(denoised[:, :, 1:, :] - denoised[:, :, :-1, :]).mean()
-        diff_w = torch.abs(denoised[:, :, :, 1:] - denoised[:, :, :, :-1]).mean()
-        tv_loss = weight * (diff_h + diff_w)
-        fidelity_loss = F.mse_loss(denoised, x)
-        loss = fidelity_loss + tv_loss
-        loss.backward()
-        optimizer.step()
+        for _ in range(iterations):
+            optimizer.zero_grad()
+            # Compute TV penalty: sum of spatial gradients
+            diff_h = torch.abs(denoised[:, :, 1:, :] - denoised[:, :, :-1, :]).mean()
+            diff_w = torch.abs(denoised[:, :, :, 1:] - denoised[:, :, :, :-1]).mean()
+            tv_loss = weight * (diff_h + diff_w)
+            fidelity_loss = F.mse_loss(denoised, x.detach())
+            loss = fidelity_loss + tv_loss
+            loss.backward()
+            optimizer.step()
 
-    return denoised.detach().clamp(0.0, 1.0)
+    clamp_lo = min(0.0, float(x.min().item()))
+    clamp_hi = max(1.0, float(x.max().item()))
+    return denoised.detach().clamp(clamp_lo, clamp_hi)
 
 
 def denoise_bilateral_approx(x: torch.Tensor, kernel_size: int = 5, sigma_s: float = 1.5, sigma_r: float = 0.1) -> torch.Tensor:

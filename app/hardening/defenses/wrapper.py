@@ -207,9 +207,13 @@ class StochasticInferenceWrapper(HardenedModelWrapper):
 
     @staticmethod
     def _extract_logits(output: Any) -> torch.Tensor:
-        """Extract logits from common model output formats (Tensor, tuple, or numpy array)."""
+        """Extract logits from common model output formats (Tensor, HF ModelOutput, dict, tuple, or ndarray)."""
         import numpy as np
-        if isinstance(output, tuple):
+        if hasattr(output, "logits"):
+            output = output.logits
+        elif isinstance(output, dict) and "logits" in output:
+            output = output["logits"]
+        elif isinstance(output, tuple):
             output = output[0]
 
         if isinstance(output, np.ndarray):
@@ -217,7 +221,7 @@ class StochasticInferenceWrapper(HardenedModelWrapper):
 
         if not isinstance(output, torch.Tensor):
             raise TypeError(
-                "Base model output must be a torch.Tensor, numpy.ndarray, or a tuple whose first element is a Tensor/ndarray."
+                "Base model output must be a torch.Tensor, numpy.ndarray, mapping/object with logits, or a tuple whose first element is a Tensor/ndarray."
             )
 
         return output
@@ -251,17 +255,17 @@ class StochasticInferenceWrapper(HardenedModelWrapper):
         """
         # Double application check
         if already_preprocessed:
-            return self._extract_logits(self.model(inputs, **kwargs))
+            return self._extract_logits(self._forward_model(inputs, **kwargs))
 
         hardened_by = getattr(inputs, "_hardened_by", None)
         defense_keys = {self.defense_name} - {None}
         if isinstance(hardened_by, set) and bool(hardened_by.intersection(defense_keys)):
-            return self._extract_logits(self.model(inputs, **kwargs))
+            return self._extract_logits(self._forward_model(inputs, **kwargs))
 
         # Training mode: single-sample stochastic data augmentation with autograd enabled
         if self.training:
             perturbed_inputs = self._perturb(inputs)
-            logits = self._extract_logits(self.model(perturbed_inputs, **kwargs))
+            logits = self._extract_logits(self._forward_model(perturbed_inputs, **kwargs))
             return logits
 
         # Evaluation / inference mode: batched Monte Carlo under torch.inference_mode()
@@ -284,7 +288,7 @@ class StochasticInferenceWrapper(HardenedModelWrapper):
                 chunk = expanded_inputs[start:end]
 
                 perturbed_chunk = self._perturb(chunk)
-                logits = self._extract_logits(self.model(perturbed_chunk, **kwargs))
+                logits = self._extract_logits(self._forward_model(perturbed_chunk, **kwargs))
                 probs = self._logits_to_probabilities(logits)
                 probability_chunks.append(probs)
 

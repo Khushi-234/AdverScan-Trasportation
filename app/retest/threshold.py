@@ -109,6 +109,27 @@ class RetestThresholds:
         elif lat_after is not None:
             lat_overhead_ms = 0.0
 
+        if after_metrics.get("eval_error"):
+            return {
+                "status": "insufficient",
+                "is_improved": False,
+                "improvement_sufficient": False,
+                "vulnerability_score_before": vuln_before,
+                "vulnerability_score_after": vuln_after,
+                "vulnerability_score_improvement": None,
+                "asr_before": asr_before,
+                "asr_after": asr_after,
+                "asr_reduction": None,
+                "clean_accuracy_before": clean_before,
+                "clean_accuracy_after": clean_after,
+                "clean_accuracy_drop": clean_drop,
+                "clean_accuracy_drop_pct_points": clean_drop_pts,
+                "defended_latency_ms": lat_after,
+                "baseline_latency_ms": lat_before,
+                "latency_overhead_ms": lat_overhead_ms,
+                "reason": f"Evaluation error: {after_metrics['eval_error']}",
+            }
+
         # Check explicit failure or unsupported status
         if after_metrics.get("status") == "unsupported":
             return {

@@ -75,10 +75,10 @@ DOMAIN_DEFENSE_CATALOG: Dict[str, List[Dict[str, Any]]] = {
             "family": "Smoothing",
             "description": "Injects isotropic Gaussian noise into the input and aggregates stochastic predictions to certify provable robust classification radii.",
             "is_auto": False,
-            "default_params": {"noise_std": 0.08, "num_samples": 10},
+            "default_params": {"sigma": 0.08, "num_samples": 10},
             "param_specs": [
                 {
-                    "name": "noise_std",
+                    "name": "sigma",
                     "label": "Gaussian Noise Std Dev (σ)",
                     "type": "slider",
                     "min_value": 0.01,
@@ -186,7 +186,7 @@ DOMAIN_DEFENSE_CATALOG: Dict[str, List[Dict[str, Any]]] = {
             "family": "Smoothing",
             "description": "Injects Gaussian noise into numerical feature columns to create robust neighborhood consensus.",
             "is_auto": False,
-            "default_params": {"noise_std": 0.05, "num_samples": 10},
+            "default_params": {"sigma": 0.05, "num_samples": 10},
         },
         {
             "id": "normalization",
@@ -278,7 +278,7 @@ DOMAIN_DEFENSE_CATALOG: Dict[str, List[Dict[str, Any]]] = {
             "family": "Smoothing",
             "description": "Adds stochastic temporal noise across sequence frames for robust consensus.",
             "is_auto": False,
-            "default_params": {"noise_std": 0.05, "num_samples": 10},
+            "default_params": {"sigma": 0.05, "num_samples": 10},
         },
     ],
 }
@@ -655,8 +655,57 @@ def execute_configured_defense(
     # Setup HardeningEngine
     engine = HardeningEngine()
     is_auto = defense_choice.lower().strip() in ("auto", "iterative")
+    norm_domain = (
+        "image" if domain in ("image", "vision")
+        else ("tabular" if domain in ("tabular", "csv")
+        else ("time_series" if domain in ("time-series", "timeseries", "sequence")
+        else "nlp"))
+    )
+
+    # Infer actual tensor value bounds (e.g. [-1, 1] for ViT) so clamping defenses don't zero negative pixels
+    inferred_clip_min = 0.0
+    inferred_clip_max = 1.0
+    if isinstance(test_inputs, torch.Tensor) and test_inputs.is_floating_point():
+        t_min = float(test_inputs.min().item())
+        t_max = float(test_inputs.max().item())
+        if t_min < -1e-4 or t_max > 1.0 + 1e-4:
+            if -1.05 <= t_min < -1e-4 and 0.9 <= t_max <= 1.05:
+                inferred_clip_min, inferred_clip_max = -1.0, 1.0
+            else:
+                inferred_clip_min = round(t_min, 4)
+                inferred_clip_max = round(t_max if t_max > t_min else t_min + 1.0, 4)
+    custom_bounds = (inferred_clip_min != 0.0 or inferred_clip_max != 1.0)
+    bounded_defenses = {"feature_squeezing", "randomized_smoothing", "jpeg_compression"}
+
+    raw_eps = attack_result.get("epsilon_used") or attack_result.get("linf_mean")
+    if raw_eps is None:
+        raw_eps = (attack_result.get("perturbation_metrics") or {}).get("linf_mean")
+    eval_epsilon = float(raw_eps) if raw_eps is not None else 0.03
+
     candidate_defenses = None if is_auto else [defense_choice]
-    candidate_params = {defense_choice: (custom_params or {})} if not is_auto else {}
+    candidate_params: Dict[str, Dict[str, Any]] = {}
+    if not is_auto:
+        p_dict = dict(custom_params or {})
+        if custom_bounds and defense_choice in bounded_defenses:
+            p_dict.setdefault("clip_min", inferred_clip_min)
+            p_dict.setdefault("clip_max", inferred_clip_max)
+        candidate_params = {defense_choice: p_dict}
+    elif custom_bounds:
+        rec = engine.selector.recommend(
+            attack_name=attack_name,
+            risk_level=base_risk,
+            epsilon=eval_epsilon,
+            vulnerability_score=base_vuln,
+            input_domain=norm_domain,
+        )
+        candidate_defenses = rec.get("candidate_defenses") or None
+        all_p = rec.get("all_candidate_params") or {}
+        for dk in (candidate_defenses or []):
+            dk_p = dict(all_p.get(dk, {}))
+            if dk in bounded_defenses:
+                dk_p.setdefault("clip_min", inferred_clip_min)
+                dk_p.setdefault("clip_max", inferred_clip_max)
+            candidate_params[dk] = dk_p
 
     t_start = time.time()
     t_step_prev[0] = t_start
@@ -667,13 +716,9 @@ def execute_configured_defense(
         labels=labels_tensor,
         attack_name=attack_name,
         risk_level=base_risk,
+        epsilon=eval_epsilon,
         vulnerability_score=base_vuln,
-        input_domain=(
-            "image" if domain in ("image", "vision")
-            else ("tabular" if domain in ("tabular", "csv")
-            else ("time_series" if domain in ("time-series", "timeseries", "sequence")
-            else "nlp"))
-        ),
+        input_domain=norm_domain,
         eval_fn=eval_fn,
         baseline_metrics=base_metrics,
         candidate_defenses=candidate_defenses,
@@ -807,10 +852,14 @@ def execute_configured_defense(
             params_disp = ", ".join(f"{k}={v}" for k, v in (att.parameters or {}).items()) or "Default"
             disp_name = str(att.defense_name).replace("_", " ").title()
 
-            # Match exact eval_fn capture (skip failed instantiate/apply attempts that never invoked eval_fn)
+            # Match exact eval_fn capture (skip attempts that failed before returning eval metrics)
             matched_eval: Optional[Dict[str, float]] = None
             reason_str = str(att.reason or "")
-            if not reason_str.startswith(("Failed to instantiate", "Defense execution failed")) and eval_cursor < len(captured_eval_metrics):
+            eval_succeeded = (
+                (att.asr_after is not None or att.latency_ms is not None)
+                and not reason_str.startswith(("Failed to instantiate", "Defense execution failed", "Evaluation error:"))
+            )
+            if eval_succeeded and eval_cursor < len(captured_eval_metrics):
                 matched_eval = captured_eval_metrics[eval_cursor]
                 eval_cursor += 1
 

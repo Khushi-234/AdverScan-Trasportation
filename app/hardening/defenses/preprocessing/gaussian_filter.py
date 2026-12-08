@@ -47,9 +47,10 @@ def apply_spatial_smoothing(
     if sigma <= 0:
         raise ValueError(f"sigma must be positive, got {sigma}")
 
-    x = torch.arange(kernel_size, dtype=torch.float32, device=inputs.device) - (kernel_size - 1) / 2.0
+    target_dtype = inputs.dtype if inputs.is_floating_point() else torch.float32
+    x = torch.arange(kernel_size, dtype=target_dtype, device=inputs.device) - (kernel_size - 1) / 2.0
     kernel_1d = torch.exp(-0.5 * (x / sigma) ** 2)
-    kernel_1d = kernel_1d / kernel_1d.sum()
+    kernel_1d = (kernel_1d / kernel_1d.sum()).to(dtype=target_dtype)
     padding = kernel_size // 2
 
     if inputs.ndim == 4:
