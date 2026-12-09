@@ -28,6 +28,7 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
+from app.utils.formatters import format_duration_seconds
 
 
 # ==============================================================================
@@ -1056,7 +1057,7 @@ def compile_pdf_report(
             asr_str = f"{float(asr):.1f}%" if float(asr) > 1.0 else f"{float(asr) * 100:.1f}%"
             linf_str = f"{float(linf):.4f}"
             l2_str = f"{float(l2):.4f}"
-            t_str = f"{float(t_sec):.2f}s"
+            t_str = format_duration_seconds(t_sec, precision=2)
 
             disp_name = str(k).replace("_TABULAR", " (Tab)").replace("_", " ")
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 import streamlit as st
 
+from app.utils.formatters import format_duration_seconds
 from frontend.services.assessment_comparison_service import compare_assessments
 from frontend.services.assessment_history_service import get_scans_for_selection
 from frontend.utils.session_state import get_state, set_state
@@ -251,8 +252,8 @@ def render_comparison_view() -> None:
                     delta_time = atk.get("delta_time_seconds", 0.0)
                     c_a4.metric(
                         "Execution Time",
-                        f"{atk.get('baseline_time_seconds', 0.0):.2f}s → {atk.get('comparison_time_seconds', 0.0):.2f}s",
-                        delta=f"{delta_time:+.2f}s",
+                        f"{format_duration_seconds(atk.get('baseline_time_seconds', 0.0), precision=2)} → {format_duration_seconds(atk.get('comparison_time_seconds', 0.0), precision=2)}",
+                        delta=format_duration_seconds(delta_time, precision=2, signed=True),
                         delta_color="inverse",
                     )
 

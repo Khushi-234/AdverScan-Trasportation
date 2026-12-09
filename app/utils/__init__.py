@@ -24,6 +24,7 @@ from app.utils.model_utils import (
 from app.utils.reproducibility import ReproducibilityManager
 from app.utils.resource_monitor import ResourceMonitor, ResourceSnapshot
 from app.utils.mlflow_tracker import MLflowTracker, is_mlflow_available
+from app.utils.formatters import format_duration_seconds
 
 __all__ = [
     "resolve_device",
@@ -38,6 +39,7 @@ __all__ = [
     "ResourceSnapshot",
     "MLflowTracker",
     "is_mlflow_available",
+    "format_duration_seconds",
 ]
 
 

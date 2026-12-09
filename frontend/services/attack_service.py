@@ -10,9 +10,10 @@ scripts/run_pipeline_for_multimodel.py.
 from __future__ import annotations
 
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 import torch
 import torch.nn.functional as F
+from app.utils.formatters import format_duration_seconds
 
 from app.attack_engine.attack_discovery import discover_attacks
 from app.attack_engine.attack_executor import execute_attack
@@ -416,6 +417,7 @@ def _execute_attack_batched(
     inputs: Any,
     labels: Any,
     config: AttackConfig,
+    progress_callback: Optional[Callable[[int, str], None]] = None,
 ) -> AttackResult:
     """
     Execute attack with automatic VRAM-safe micro-batching and memory reclamation.
@@ -450,6 +452,11 @@ def _execute_attack_batched(
         # Tabular 2D tensor [N, D]
         chunk_size = 64 if is_cuda else 128
 
+    # For slow iterative attacks with a UI progress callback, use finer chunks so progress updates smoothly
+    atk_cls_name = getattr(attack_cls, "__name__", "").lower()
+    if progress_callback is not None and total_samples > 1 and atk_cls_name in ("cw", "deepfool", "fab", "pgd", "bim", "autopgd"):
+        chunk_size = min(chunk_size, 4 if total_samples <= 32 else 8)
+
     # Filter out runtime return stats so they do not contaminate config.params
     clean_params = {
         k: v for k, v in (config.params or {}).items()
@@ -458,6 +465,11 @@ def _execute_attack_batched(
 
     # If the batch is already small, run directly with memory cleanup
     if total_samples <= chunk_size:
+        if progress_callback is not None:
+            try:
+                progress_callback(20, f"20% — Running {atk_cls_name.upper()} optimization on {total_samples} samples...")
+            except Exception:
+                pass
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
         single_config = AttackConfig(
@@ -467,13 +479,19 @@ def _execute_attack_batched(
             loss_fn=config.loss_fn,
             params=dict(clean_params),
         )
-        return execute_attack(
+        res_single = execute_attack(
             model=model,
             attack_cls=attack_cls,
             inputs=inputs,
             labels=labels,
             config=single_config,
         )
+        if progress_callback is not None:
+            try:
+                progress_callback(80, f"80% — Completed {total_samples}/{total_samples} samples")
+            except Exception:
+                pass
+        return res_single
 
     # Process in safe micro-batches to guarantee VRAM bounds
     adv_chunks = []
@@ -572,6 +590,20 @@ def _execute_attack_batched(
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
+        if progress_callback is not None:
+            try:
+                elapsed_so_far = max(0.001, time.time() - start_time)
+                pct = 10 + int(round((end_idx / max(1, total_samples)) * 70))
+                rem_samples = max(0, total_samples - end_idx)
+                eta_sec = elapsed_so_far * (rem_samples / max(1, end_idx))
+                eta_txt = f" • ETA {format_duration_seconds(eta_sec, precision=1)}" if rem_samples > 0 else ""
+                progress_callback(
+                    pct,
+                    f"{pct}% — Attack optimization: {end_idx}/{total_samples} samples ({format_duration_seconds(elapsed_so_far, precision=1)} elapsed{eta_txt})",
+                )
+            except Exception:
+                pass
+
     elapsed_time = time.time() - start_time
 
     # Reconstruct aggregated full tensors on CPU
@@ -643,6 +675,7 @@ def execute_configured_attack(
     params: Optional[Dict[str, Any]] = None,
     dataset_name: Optional[str] = None,
     class_names: Optional[Dict[int, str]] = None,
+    progress_callback: Optional[Callable[[int, str], None]] = None,
 ) -> Dict[str, Any]:
     """
     Execute selected attack on the model using the backend execution interface
@@ -714,6 +747,15 @@ def execute_configured_attack(
                 else:
                     inputs = inputs[:, :, :exp_channels]
 
+    def _report_atk(pct: int, msg: str) -> None:
+        if progress_callback is not None:
+            try:
+                progress_callback(max(0, min(100, int(pct))), msg)
+            except Exception:
+                pass
+
+    _report_atk(5, f"5% — Preparing {attack_name.upper()} configuration and tensor bounds...")
+
     # Clean cache before launching attack
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
@@ -727,6 +769,7 @@ def execute_configured_attack(
             inputs=inputs,
             labels=labels,
             config=config,
+            progress_callback=progress_callback,
         )
         wall_time = time.time() - t0
     except (AttackExecutionError, AttackConfigurationError, AttackError) as known_err:
@@ -751,6 +794,7 @@ def execute_configured_attack(
     exec_time = attack_res.execution_time or wall_time
 
     # Compute confidences using safe inference batches under torch.no_grad()
+    _report_atk(82, "82% — Computing clean vs. adversarial classification confidences...")
     clean_confs = None
     adv_confs = None
     if hasattr(raw_model, "eval"):

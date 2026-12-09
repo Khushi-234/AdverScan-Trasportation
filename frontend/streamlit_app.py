@@ -26,6 +26,7 @@ if str(ROOT_DIR) not in sys.path:
 
 import pandas as pd
 import streamlit as st
+from app.utils.formatters import format_duration_seconds
 
 # Configure page metadata
 st.set_page_config(
@@ -426,21 +427,13 @@ elif stage == "ingestion":
             st.error("Please provide a valid model identifier or path.")
         else:
             progress_bar = st.progress(
-                0, text="Initializing model ingestion environment..."
+                0, text="0% — Initializing model ingestion environment..."
             )
-            time.sleep(0.08)
+
+            def _update_ingest_prog(pct: int, msg: str) -> None:
+                progress_bar.progress(pct, text=msg)
 
             try:
-                progress_bar.progress(
-                    20,
-                    text="Validating model identifier and resolving framework adapter...",
-                )
-                time.sleep(0.08)
-
-                progress_bar.progress(
-                    45,
-                    text="Loading model architecture and introspecting parameter tensors...",
-                )
                 res_data = load_model_and_dataset(
                     model_identifier=model_identifier,
                     dataset_name=dataset_input if dataset_input.strip() else None,
@@ -448,19 +441,13 @@ elif stage == "ingestion":
                     framework=default_framework,
                     device=device_opt,
                     sample_size=sample_size,
+                    progress_callback=_update_ingest_prog,
                 )
 
                 progress_bar.progress(
-                    75,
-                    text="Loading dataset split and constructing evaluation tensor batches...",
+                    95,
+                    text="95% — Storing active assessment telemetry...",
                 )
-                time.sleep(0.08)
-
-                progress_bar.progress(
-                    90,
-                    text="Computing parameter statistics, model size, and tensor shapes...",
-                )
-                time.sleep(0.08)
 
                 set_active_assessment(res_data)
 
@@ -563,7 +550,7 @@ elif stage == "ingestion":
                     pass
 
                 progress_bar.progress(
-                    100, text="Model ingestion and validation complete!"
+                    100, text="100% — Model ingestion and validation complete!"
                 )
                 time.sleep(0.12)
                 progress_bar.empty()
@@ -636,7 +623,7 @@ elif stage == "ingestion":
             or "In-memory dataset"
         )
         ingest_disp = (
-            f"{ingest_time:.3f}s"
+            format_duration_seconds(ingest_time, precision=3)
             if (ingest_time is not None and ingest_time > 0)
             else "Not measured"
         )
@@ -1593,20 +1580,13 @@ elif stage == "attack_config":
         atk_name = selected_attack.get("name", "Adversarial Attack")
         atk_id = selected_attack.get("id", "fgsm")
 
-        # Multi-step progress bar during attack execution
-        atk_prog = st.progress(0, text=f"Initializing {atk_name} attack tensors...")
-        time.sleep(0.08)
+        # Live real-time progress bar during attack execution
+        atk_prog = st.progress(0, text=f"0% — Initializing {atk_name} attack ({eval_sample_count} samples)...")
+
+        def _update_atk_prog(pct: int, msg: str) -> None:
+            atk_prog.progress(pct, text=msg)
 
         try:
-            atk_prog.progress(
-                25, text="Binding model gradient graphs and verifying tensor bounds..."
-            )
-            time.sleep(0.08)
-
-            atk_prog.progress(
-                55,
-                text=f"Executing {atk_name} optimization ({eval_sample_count} samples)...",
-            )
             attack_result = execute_configured_attack(
                 model=model_adapter,
                 attack_name=atk_id,
@@ -1617,19 +1597,13 @@ elif stage == "attack_config":
                 clip_max=clip_max,
                 params=params_dict,
                 dataset_name=active_data.get("dataset_name"),
+                progress_callback=_update_atk_prog,
             )
 
             atk_prog.progress(
-                80,
-                text="Evaluating clean vs. adversarial predictions and classification confidences...",
+                88,
+                text="88% — Running Vulnerability Engine assessment & multi-vector scoring...",
             )
-            time.sleep(0.08)
-
-            atk_prog.progress(
-                90,
-                text="Executing Vulnerability Engine assessment & multi-vector scoring...",
-            )
-            time.sleep(0.08)
 
             # Compute authentic M5 Vulnerability Assessment & Scoring (A11, A12, A13)
             vuln_result = assess_and_score_vulnerability(
@@ -1646,7 +1620,7 @@ elif stage == "attack_config":
 
             atk_prog.progress(
                 100,
-                text="Computing perturbation distortion metrics (L_inf, L_2, L_0, MAE)...",
+                text="100% — Attack execution & vulnerability scoring complete!",
             )
             time.sleep(0.1)
             atk_prog.empty()
@@ -1929,7 +1903,7 @@ elif stage == "attack_results":
             <div class="modern-card card-accent-cyan" style="height: 100%; display: flex; flex-direction: column; justify-content: space-between;">
                 <div>
                     <div class="stat-label">Execution Telemetry</div>
-                    <div class="stat-value" style="color: var(--stat-val-cyan);">{exec_time:.3f}s</div>
+                    <div class="stat-value" style="color: var(--stat-val-cyan);">{format_duration_seconds(exec_time, precision=3)}</div>
                 </div>
                 <div>
                     <div style="background: rgba(128, 128, 128, 0.2); border-radius: 9999px; height: 5px; width: 100%; margin: 6px 0; overflow: hidden;">
@@ -2805,16 +2779,13 @@ elif stage == "defense_config":
         st.rerun()
 
     if apply_btn:
-        progress_bar = st.progress(0, text="Initializing Hardening Engine and defense candidates...")
-        try:
-            time.sleep(0.05)
-            progress_bar.progress(25, text="Applying defense algorithm to target model...")
-            time.sleep(0.05)
-            progress_bar.progress(50, text="Evaluating clean accuracy preservation and latency...")
-            time.sleep(0.05)
-            progress_bar.progress(75, text="Re-testing under adversarial conditions & computing ASR reduction...")
+        progress_bar = st.progress(0, text="0% — Initializing Hardening Engine and defense candidates...")
 
-            # Run defense execution service
+        def _update_def_prog(pct: int, msg: str) -> None:
+            progress_bar.progress(pct, text=msg)
+
+        try:
+            # Run defense execution service with live candidate-level progress
             defense_res = execute_configured_defense(
                 model=adapter,
                 domain=domain,
@@ -2825,9 +2796,10 @@ elif stage == "defense_config":
                 attack_result=attack_res,
                 fallback_to_best=fallback_to_best,
                 custom_params=custom_params,
+                progress_callback=_update_def_prog,
             )
 
-            progress_bar.progress(100, text="Hardening complete! Loading re-test telemetry...")
+            progress_bar.progress(100, text="100% — Hardening complete! Loading re-test telemetry...")
             time.sleep(0.08)
             progress_bar.empty()
 
@@ -3107,7 +3079,7 @@ elif stage == "defense_results":
                     </div>
                 </div>
                 <div style="display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center;">
-                    <span class="oval-pill oval-pill-cyan">⏱️ Total Time: {float(exec_sec):.2f}s</span>
+                    <span class="oval-pill oval-pill-cyan">⏱️ Total Time: {format_duration_seconds(exec_sec, precision=2)}</span>
                     <span class="oval-pill oval-pill-violet">🧪 Samples Re-Tested: {tot_retest_samples}</span>
                     <span class="oval-pill oval-pill-amber">🛡️ Candidates Tested: {len(tested_techs)}</span>
                 </div>
@@ -3591,7 +3563,7 @@ elif stage == "report":
                 - **Category**: `{a_v.get('category', 'Gradient-based')}`
                 - **Threat Model**: `{a_v.get('threat_model', 'White-Box')}`
                 - **Epsilon Perturbation**: `{a_v.get('epsilon', 0.05)}`
-                - **Execution Time**: `{a_v.get('execution_time_seconds', 0.0):.3f}s`
+                - **Execution Time**: `{format_duration_seconds(a_v.get('execution_time_seconds', 0.0), precision=3)}`
                 """
             )
             pm = a_v.get("perturbation_metrics")
@@ -3698,7 +3670,7 @@ elif stage == "report":
         pipe_status = exec_perf.get("overall_status") or exec_perf.get("pipeline_status", "SUCCESS")
         st.markdown(
             f"""
-            - **Total Pipeline Execution Time**: `{float(tot_time):.2f}s`
+            - **Total Pipeline Execution Time**: `{format_duration_seconds(tot_time, precision=2)}`
             - **Pipeline Status**: `{pipe_status}`
             - **Execution Device**: `{active_data.get('device', 'CPU')}`
             """

@@ -17,6 +17,7 @@ import uuid
 from .report_data import ReportData
 from .report_result import ReportResult
 from .execution_summary import ExecutionSummary
+from app.utils.formatters import format_duration_seconds
 
 
 # ── MITRE ATLAS AML Tactic / Technique lookup ─────────────────────────────────
@@ -619,7 +620,7 @@ class ReportGenerator:
                         params_str = ", ".join(f"{k}={v}" for k, v in params.items())
                     t = info.get("execution_time_seconds")
                     if t is not None:
-                        exec_time_str = f"{float(t):.2f}s"
+                        exec_time_str = format_duration_seconds(t, precision=2)
 
                     eval_info = info.get("evaluation") or {}
                     m = eval_info.get("metrics") if isinstance(eval_info, dict) else {}
@@ -1112,7 +1113,7 @@ class ReportGenerator:
         if es:
             lines.append(f"  Run Label    : {es.run_label}")
             lines.append(f"  Started At   : {es.run_timestamp or 'N/A'}")
-            lines.append(f"  Total Time   : {es.total_elapsed_seconds:.2f}s")
+            lines.append(f"  Total Time   : {format_duration_seconds(es.total_elapsed_seconds, precision=2)}")
             lines.append(f"  Overall      : {es.overall_status}")
             lines.append("")
             if es.modules:
@@ -1121,7 +1122,7 @@ class ReportGenerator:
                 for rec in es.modules:
                     icon = {"SUCCESS": "✅", "FAILED": "❌", "SKIPPED": "⏭", "PARTIAL": "⚠️"}.get(rec.status, "❓")
                     lines.append(
-                        f"  {rec.module_name:<30} {icon} {rec.status:<10} {rec.elapsed_seconds:>6.2f}s"
+                        f"  {rec.module_name:<30} {icon} {rec.status:<10} {format_duration_seconds(rec.elapsed_seconds, precision=2):>7}"
                     )
                     for mk, mv in (rec.metrics or {}).items():
                         lines.append(f"    {'':>30}  └ {mk}: {pct(mv) if isinstance(mv, (int, float)) else mv}")

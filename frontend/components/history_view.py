@@ -24,6 +24,7 @@ from frontend.services.assessment_history_service import (
 )
 from app.storage.db import get_db_session
 from app.storage.models import ModelRecord, DatasetRecord
+from app.utils.formatters import format_duration_seconds
 from frontend.services.ingestion_service import MODEL_PRESETS
 from frontend.utils.session_state import set_state, get_state, set_workflow_stage
 
@@ -422,7 +423,7 @@ def render_assessment_detail_drawer(scan_id: str) -> None:
 
                     st.markdown("**⏱️ Performance & Distortion Telemetry:**")
                     st.write(
-                        f"• Execution Time: `{exec_s:.2f}s` (`{ms_sample}`) | "
+                        f"• Execution Time: `{format_duration_seconds(exec_s, precision=2)}` (`{ms_sample}`) | "
                         f"Samples Evaluated: `{tot_s}` | "
                         f"$L_\\infty$: `{atk.get('l_inf_norm')}` | $L_2$: `{atk.get('l2_norm')}` | "
                         f"$L_0$: `{atk.get('l0_norm')}` | $\\text{{MAE}}$: `{atk.get('mae')}`"
@@ -528,7 +529,7 @@ def render_assessment_detail_drawer(scan_id: str) -> None:
                     # Performance telemetry
                     exec_s = d.get("execution_time_seconds", 0.0)
                     if exec_s:
-                        st.caption(f"⏱️ Defense Execution Time: `{exec_s:.2f}s`")
+                        st.caption(f"⏱️ Defense Execution Time: `{format_duration_seconds(exec_s, precision=2)}`")
                     if d.get("hardened_samples_path"):
                         st.caption(f"💾 Hardened Artifact: `{d.get('hardened_samples_path')}`")
 

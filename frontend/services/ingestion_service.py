@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 import pandas as pd
 import torch
 
@@ -121,6 +121,7 @@ def load_model_and_dataset(
     framework: Optional[str] = None,
     device: Optional[str] = None,
     sample_size: int = 10,
+    progress_callback: Optional[Callable[[int, str], None]] = None,
 ) -> Dict[str, Any]:
     """
     Ingest a model using the existing backend pipeline, extract complete telemetry,
@@ -149,10 +150,18 @@ def load_model_and_dataset(
         else getattr(model_identifier, "__name__", type(model_identifier).__name__)
     )
 
+    def _report(pct: int, msg: str) -> None:
+        if progress_callback is not None:
+            try:
+                progress_callback(max(0, min(100, int(pct))), msg)
+            except Exception:
+                pass
+
     # Determine execution device
     exec_device = device if device and device != "Auto-detect" else None
 
     # Step 1: Ingest model using existing backend ingestion pipeline and measure time
+    _report(15, f"15% — Validating '{clean_id}' and loading model architecture...")
     t0 = time.time()
     try:
         ingestion_res: IngestionResult = ingest_model(
@@ -178,6 +187,7 @@ def load_model_and_dataset(
         ) from exc
 
     ingestion_time = time.time() - t0
+    _report(55, "55% — Introspecting model parameters and memory footprint...")
 
     adapter = ingestion_res.adapter
     metadata = ingestion_res.metadata
@@ -282,6 +292,7 @@ def load_model_and_dataset(
     is_synthetic_dataset = False
     fallback_reason: Optional[str] = None
     resolved_dataset = dataset_name or metadata.dataset_name or clean_id
+    _report(70, f"70% — Loading '{resolved_dataset}' split ({sample_size} samples)...")
 
     try:
         loader = get_dataset_loader(
@@ -314,6 +325,7 @@ def load_model_and_dataset(
     actual_evaluated_samples = _get_input_sample_count(
         test_inputs, default=sample_size
     )
+    _report(90, f"90% — Finalizing telemetry ({actual_evaluated_samples} samples ready)...")
 
     # Class resolution
     num_classes = getattr(metadata, "num_classes", None) or preset_info.get(

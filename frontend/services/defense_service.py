@@ -302,6 +302,7 @@ def execute_configured_defense(
     attack_result: Dict[str, Any],
     fallback_to_best: bool = True,
     custom_params: Optional[Dict[str, Any]] = None,
+    progress_callback: Optional[Callable[[int, str], None]] = None,
 ) -> Dict[str, Any]:
     """
     Execute defense hardening using HardeningEngine and calculate empirical
@@ -532,8 +533,24 @@ def execute_configured_defense(
             return None, None, None, None
 
     t_step_prev = [time.time()]
+    planned_cand_names: List[str] = []
+
+    def _report_def(pct: int, msg: str) -> None:
+        if progress_callback is not None:
+            try:
+                progress_callback(max(0, min(100, int(pct))), msg)
+            except Exception:
+                pass
 
     def eval_fn(candidate_model: Any) -> Dict[str, Any]:
+        cand_idx = len(captured_eval_metrics)
+        tot_cands = max(1, len(planned_cand_names))
+        raw_cand_name = getattr(candidate_model, "defense_name", None) or (
+            planned_cand_names[cand_idx] if cand_idx < len(planned_cand_names) else f"Candidate {cand_idx + 1}"
+        )
+        cand_disp = str(raw_cand_name).replace("_", " ").title()
+        pct_start = 10 + int((cand_idx / tot_cands) * 75)
+        _report_def(pct_start, f"{pct_start}% — Re-testing candidate {cand_idx + 1}/{tot_cands}: {cand_disp}...")
         if hasattr(candidate_model, "eval"):
             candidate_model.eval()
         t0 = time.time()
@@ -641,6 +658,11 @@ def execute_configured_defense(
         }
         captured_eval_metrics.append(res_metrics)
         t_step_prev[0] = time.time()
+        pct_done = 10 + int(((cand_idx + 1) / max(1, len(planned_cand_names))) * 75)
+        _report_def(
+            pct_done,
+            f"{pct_done}% — Evaluated {cand_idx + 1}/{max(1, len(planned_cand_names))}: {cand_disp} (ASR {cand_asr * 100.0:.1f}%)",
+        )
         return res_metrics
 
     # Baseline metrics dict
@@ -690,7 +712,8 @@ def execute_configured_defense(
             p_dict.setdefault("clip_min", inferred_clip_min)
             p_dict.setdefault("clip_max", inferred_clip_max)
         candidate_params = {defense_choice: p_dict}
-    elif custom_bounds:
+        planned_cand_names.append(defense_choice)
+    else:
         rec = engine.selector.recommend(
             attack_name=attack_name,
             risk_level=base_risk,
@@ -698,14 +721,19 @@ def execute_configured_defense(
             vulnerability_score=base_vuln,
             input_domain=norm_domain,
         )
-        candidate_defenses = rec.get("candidate_defenses") or None
-        all_p = rec.get("all_candidate_params") or {}
-        for dk in (candidate_defenses or []):
-            dk_p = dict(all_p.get(dk, {}))
-            if dk in bounded_defenses:
-                dk_p.setdefault("clip_min", inferred_clip_min)
-                dk_p.setdefault("clip_max", inferred_clip_max)
-            candidate_params[dk] = dk_p
+        resolved_cands = rec.get("candidate_defenses") or []
+        planned_cand_names.extend(resolved_cands)
+        if custom_bounds:
+            candidate_defenses = resolved_cands or None
+            all_p = rec.get("all_candidate_params") or {}
+            for dk in resolved_cands:
+                dk_p = dict(all_p.get(dk, {}))
+                if dk in bounded_defenses:
+                    dk_p.setdefault("clip_min", inferred_clip_min)
+                    dk_p.setdefault("clip_max", inferred_clip_max)
+                candidate_params[dk] = dk_p
+
+    _report_def(8, f"8% — Preparing {max(1, len(planned_cand_names))} defense candidate(s)...")
 
     t_start = time.time()
     t_step_prev[0] = t_start
@@ -728,6 +756,7 @@ def execute_configured_defense(
         evaluate_all=is_auto,
     )
     total_exec_time = time.time() - t_start
+    _report_def(88, "88% — Computing per-sample label restorations & compliance metrics...")
 
     # Retrieve defended model (or original if hardening failed)
     defended_model = hard_res.hardened_model or raw_model
