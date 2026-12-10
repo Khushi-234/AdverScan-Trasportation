@@ -966,6 +966,26 @@ class ReportGenerator:
                 if k in ignored_hardening or isinstance(v, (list, dict)):
                     continue
                 lines.append(f"  - {k:<20}: {pct(v) if isinstance(v, float) else v}")
+
+            cands = report_data.hardening_results.get("candidate_metrics")
+            if isinstance(cands, list) and cands:
+                try:
+                    from .outcome_charts import (
+                        compute_outcome_summary,
+                        format_outcome_summary_markdown,
+                        rows_to_outcomes_dataframe,
+                    )
+
+                    outcomes_df = rows_to_outcomes_dataframe(cands)
+                    if not outcomes_df.empty:
+                        sel_def = report_data.hardening_results.get("selected_defense")
+                        summary_df = compute_outcome_summary(outcomes_df, selected_defense=sel_def)
+                        report_data.hardening_results["outcome_summary"] = summary_df.to_dict(orient="records")
+                        lines.append("")
+                        lines.append("  Sample Outcome Summary by Defense:")
+                        lines.append(format_outcome_summary_markdown(summary_df))
+                except Exception:
+                    pass
         else:
             lines.append("  No hardening actions recorded.")
         lines.append("")

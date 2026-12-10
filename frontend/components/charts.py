@@ -10,6 +10,14 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from app.report_generator.outcome_charts import (
+    compute_outcome_summary,
+    plot_outcome_heatmap,
+    plot_outcome_stacked_bar,
+    rows_to_outcomes_dataframe,
+    validate_outcomes_df,
+)
+
 # Color mappings for risk levels
 RISK_COLOR_MAP = {
     "CRITICAL": "#ef4444",

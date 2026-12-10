@@ -3459,6 +3459,10 @@ elif stage == "report":
                     "vulnerability_score": report_dict.get("vulnerability_score"),
                 },
             )
+            # Write reports + outcome CSV/JSON + 1920x1080 PNGs into reports/<scan_id>/
+            from app.report_generator.report_writer import ReportWriter
+            report_res.scan_id = active_sid
+            ReportWriter().write(report_res, formats=["md", "json", "csv"])
         except Exception:
             pass
 

@@ -16,6 +16,11 @@ from typing import Any, Dict, List, Optional, Tuple
 import plotly.graph_objects as go
 import streamlit as st
 
+from frontend.components.charts import (
+    plot_outcome_heatmap,
+    plot_outcome_stacked_bar,
+)
+from app.report_generator.outcome_charts import rows_to_outcomes_dataframe
 from frontend.services.assessment_history_service import (
     get_scan_detail,
     get_scan_history,
@@ -673,188 +678,64 @@ def render_grouped_accuracy_bar_chart(
     st.plotly_chart(fig, width="stretch", key=chart_key)
 
 
-def render_sample_outcome_by_defense_chart(
+def _parse_model_attack_from_subtitle(subtitle: str) -> Tuple[str, str]:
+    """Extract clean model name and attack name from chart subtitle."""
+    parts = [p.strip() for p in str(subtitle or "").split("•") if p.strip()]
+    model_name = parts[0] if len(parts) >= 1 else "Evaluated Model"
+    atk_name = parts[1] if len(parts) >= 2 else "Adversarial Attack"
+    return model_name, atk_name
+
+
+def render_sample_outcome_charts(
     rows: List[Dict[str, Any]],
     subtitle: str,
     chart_key: str = "chart_sample_outcome_by_defense",
 ) -> None:
     """
-    Chart: SAMPLE OUTCOME BY DEFENSE
-    Step lines per evaluated defense + baseline row across samples 1..N.
+    Render the two Sample Outcome charts (replacing the unreadable line chart):
+    1. Stacked 100% bar chart (`plot_outcome_stacked_bar`) sorted by recovered %.
+    2. Discrete 100-sample heatmap strip (`plot_outcome_heatmap`) inside an expander.
     """
-    pal = _get_cyber_palette()
-    outcome_map = {
-        "Not flipped": 0,
-        "Recovered by defense": 1,
-        "Still flipped": 2,
-    }
-
-    has_samples = any(isinstance(r.get("sample_outcomes"), list) and len(r["sample_outcomes"]) > 0 for r in rows)
-    if not has_samples:
-        st.info("Per-sample outcome telemetry is not available for this legacy record. Re-run Defense & Hardening to capture per-sample outcomes across all candidate defenses.")
+    outcomes_df = rows_to_outcomes_dataframe(rows)
+    if outcomes_df.empty:
+        st.info(
+            "Per-sample outcome telemetry is not available for this legacy record. "
+            "Re-run Defense & Hardening to generate sample outcome breakdown charts."
+        )
         return
 
-    line_palette = (
-        ["#0284c7", "#7c3aed", "#059669", "#e11d48", "#0891b2", "#db2777", "#4f46e5"]
-        if pal["is_light"]
-        else ["#22d3ee", "#a855f7", "#10b981", "#fb7185", "#38bdf8", "#f472b6", "#818cf8"]
+    model_name, atk_name = _parse_model_attack_from_subtitle(subtitle)
+    selected_def = next((r["defense_name"] for r in rows if r.get("is_selected")), None)
+
+    fig_bar = plot_outcome_stacked_bar(
+        outcomes_df=outcomes_df,
+        attack_name=atk_name,
+        model_name=model_name,
+        selected_defense=selected_def,
     )
-    baseline_col = "#64748b" if pal["is_light"] else "#94a3b8"
+    st.plotly_chart(fig_bar, width="stretch", key=f"{chart_key}_bar")
 
-    fig = go.Figure()
-
-    # Determine baseline outcomes from first row carrying it
-    base_outcomes = next(
-        (r.get("baseline_sample_outcomes") for r in rows if r.get("baseline_sample_outcomes")),
-        [],
-    )
-    n_traces = len(rows) + (1 if base_outcomes else 0)
-
-    def _y_offset(trace_idx: int) -> float:
-        return (trace_idx - (n_traces - 1) / 2.0) * 0.055
-
-    trace_cursor = 0
-    max_samples = 1
-
-    # Baseline row before any defense
-    if base_outcomes:
-        off = _y_offset(trace_cursor)
-        trace_cursor += 1
-        bx = [int(item.get("sample", i + 1)) for i, item in enumerate(base_outcomes)]
-        max_samples = max(max_samples, max(bx) if bx else 1)
-        by = [outcome_map.get(item.get("outcome", "Still flipped"), 2) + off for item in base_outcomes]
-        bcustom = [
-            [
-                int(item.get("sample", i + 1)),
-                "Baseline (Before Defense)",
-                item.get("outcome", "Still flipped"),
-                str(item.get("true_class", "N/A")),
-                str(item.get("predicted_class", "N/A")),
-            ]
-            for i, item in enumerate(base_outcomes)
-        ]
-        fig.add_trace(
-            go.Scatter(
-                name="Baseline (Before Defense)",
-                x=bx,
-                y=by,
-                mode="lines+markers",
-                line=dict(color=baseline_col, width=2.0, dash="dash", shape="hv"),
-                marker=dict(color=baseline_col, size=6, symbol="square"),
-                customdata=bcustom,
-                hovertemplate=(
-                    "Sample: <b>#%{customdata[0]}</b><br>"
-                    "Defense: <b>%{customdata[1]}</b><br>"
-                    "Outcome: <b>%{customdata[2]}</b><br>"
-                    "True Class: %{customdata[3]} • Predicted Class: %{customdata[4]}<extra></extra>"
-                ),
-            )
+    total_n = int(outcomes_df["sample_id"].nunique())
+    n_disp = 100
+    n_shown = min(n_disp, total_n)
+    with st.expander(f"Sample-Level Outcome Heatmap (First {n_shown} Samples)", expanded=False):
+        fig_heat = plot_outcome_heatmap(
+            outcomes_df=outcomes_df,
+            attack_name=atk_name,
+            model_name=model_name,
+            n_display=n_disp,
+            selected_defense=selected_def,
         )
-
-    # One step line per evaluated defense
-    color_idx = 0
-    for r in rows:
-        s_outs = r.get("sample_outcomes") or []
-        if not s_outs:
-            trace_cursor += 1
-            continue
-        off = _y_offset(trace_cursor)
-        trace_cursor += 1
-
-        is_sel = bool(r.get("is_selected"))
-        if is_sel:
-            col = pal["amber"]
-            glow_col = pal["amber_glow"]
-        else:
-            col = line_palette[color_idx % len(line_palette)]
-            glow_col = col
-            color_idx += 1
-
-        sx = [int(item.get("sample", i + 1)) for i, item in enumerate(s_outs)]
-        max_samples = max(max_samples, max(sx) if sx else 1)
-        sy = [outcome_map.get(item.get("outcome", "Still flipped"), 2) + off for item in s_outs]
-        disp_name = f"★ {r['defense_name']} (Selected)" if is_sel else r["defense_name"]
-        scustom = [
-            [
-                int(item.get("sample", i + 1)),
-                disp_name,
-                item.get("outcome", "Still flipped"),
-                str(item.get("true_class", "N/A")),
-                str(item.get("predicted_class", "N/A")),
-            ]
-            for i, item in enumerate(s_outs)
-        ]
-
-        if is_sel:
-            fig.add_trace(
-                go.Scatter(
-                    x=sx,
-                    y=sy,
-                    mode="lines",
-                    line=dict(color=glow_col, width=10, shape="hv"),
-                    hoverinfo="skip",
-                    showlegend=False,
-                )
-            )
-
-        fig.add_trace(
-            go.Scatter(
-                name=disp_name,
-                x=sx,
-                y=sy,
-                mode="lines+markers",
-                line=dict(color=col, width=3.4 if is_sel else 2.0, shape="hv"),
-                marker=dict(
-                    color=col,
-                    symbol="star" if is_sel else "circle",
-                    size=11 if is_sel else 6.5,
-                    line=dict(color=pal["paper_bg"], width=1.2 if is_sel else 0.6),
-                ),
-                customdata=scustom,
-                hovertemplate=(
-                    "Sample: <b>#%{customdata[0]}</b><br>"
-                    "Defense: <b>%{customdata[1]}</b><br>"
-                    "Outcome: <b>%{customdata[2]}</b><br>"
-                    "True Class: %{customdata[3]} • Predicted Class: %{customdata[4]}<extra></extra>"
-                ),
-            )
+        st.plotly_chart(fig_heat, width="stretch", key=f"{chart_key}_heatmap")
+        st.caption(
+            f"First {n_shown} of {total_n} samples shown for readability. Aggregate results are in the bar chart."
         )
-
-    _apply_cyber_layout(fig, pal, "SAMPLE OUTCOME BY DEFENSE", subtitle, height=430)
-    fig.update_layout(
-        legend=dict(
-            orientation="h",
-            yanchor="bottom",
-            y=1.02,
-            xanchor="right",
-            x=1.0,
-            font=dict(size=10.5, color=pal["text"], family=MONO_FONT),
-        ),
-        xaxis=dict(
-            title="SAMPLE NUMBER",
-            dtick=1 if max_samples <= 25 else None,
-            tickfont=dict(color=pal["text"], size=11, family=MONO_FONT),
-            gridcolor=pal["grid"],
-            linecolor=pal["axis_line"],
-        ),
-        yaxis=dict(
-            title="OUTCOME CATEGORY",
-            range=[-0.42, 2.42],
-            tickmode="array",
-            tickvals=[0, 1, 2],
-            ticktext=["Not flipped", "Recovered by defense", "Still flipped"],
-            gridcolor=pal["grid"],
-            zeroline=False,
-            linecolor=pal["axis_line"],
-            tickfont=dict(color=pal["text"], size=11, family=MONO_FONT),
-        ),
-    )
-    st.plotly_chart(fig, width="stretch", key=chart_key)
 
 
 # Backward-compatible aliases
-render_flipped_samples_line_chart = render_sample_outcome_by_defense_chart
-render_flipped_and_bits_line_chart = render_sample_outcome_by_defense_chart
+render_sample_outcome_by_defense_chart = render_sample_outcome_charts
+render_flipped_samples_line_chart = render_sample_outcome_charts
+render_flipped_and_bits_line_chart = render_sample_outcome_charts
 
 
 def render_bit_flip_heatmap(
@@ -1217,7 +1098,7 @@ def render_analysis_charts(
     st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
 
     with st.container(border=True, key=f"{key_prefix}_card_2"):
-        render_sample_outcome_by_defense_chart(norm_rows, subtitle, chart_key=f"{key_prefix}_line_chart")
+        render_sample_outcome_charts(norm_rows, subtitle, chart_key=f"{key_prefix}_outcomes")
 
     st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
 

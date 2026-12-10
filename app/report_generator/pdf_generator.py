@@ -538,65 +538,47 @@ def _render_cyber_analysis_charts_png(
         "Fig 1: Grouped comparison of Pure, Attacked, and Defended Accuracy (0%–100%) across all evaluated defense techniques.",
     ))
 
-    # 2. SAMPLE OUTCOME BY DEFENSE (Step lines per evaluated defense + Baseline)
-    has_samples = any(isinstance(r.get("sample_outcomes"), list) and len(r["sample_outcomes"]) > 0 for r in rows)
-    if has_samples:
-        fig2, ax2 = plt.subplots(figsize=(9.0, 3.6), dpi=180)
-        fig2.patch.set_facecolor(navy_bg)
-        outcome_map = {"Not flipped": 0, "Recovered by defense": 1, "Still flipped": 2}
-        line_palette = [cyan, purple, "#10b981", "#fb7185", "#38bdf8", "#f472b6", "#818cf8"]
-        base_outs = next((r.get("baseline_sample_outcomes") for r in rows if r.get("baseline_sample_outcomes")), [])
-        n_traces = len(rows) + (1 if base_outs else 0)
-        t_cur = 0
-        max_s = 1
+    # 2. SAMPLE OUTCOME STACKED BAR & HEATMAP STRIP (Replaces old line chart)
+    try:
+        from .outcome_charts import (
+            render_outcome_heatmap_png,
+            render_outcome_stacked_bar_png,
+            rows_to_outcomes_dataframe,
+        )
 
-        if base_outs:
-            off = (t_cur - (n_traces - 1) / 2.0) * 0.055
-            t_cur += 1
-            bx = [int(it.get("sample", idx + 1)) for idx, it in enumerate(base_outs)]
-            max_s = max(max_s, max(bx) if bx else 1)
-            by = [outcome_map.get(it.get("outcome", "Still flipped"), 2) + off for it in base_outs]
-            ax2.step(bx, by, where="post", color="#94a3b8", linewidth=1.6, linestyle="--", label="Baseline (Before Defense)", zorder=2)
-            ax2.scatter(bx, by, color="#94a3b8", s=24, marker="s", zorder=3)
+        outcomes_df = rows_to_outcomes_dataframe(rows)
+        if not outcomes_df.empty:
+            sub_parts = [p.strip() for p in str(subtitle or "").split("•") if p.strip()]
+            m_lbl = sub_parts[0] if len(sub_parts) >= 1 else "Evaluated Model"
+            a_lbl = sub_parts[1] if len(sub_parts) >= 2 else "Adversarial Attack"
+            sel_def = next((r["defense_name"] for r in rows if r.get("selected")), None)
 
-        c_idx = 0
-        for r in rows:
-            s_outs = r.get("sample_outcomes") or []
-            if not s_outs:
-                t_cur += 1
-                continue
-            off = (t_cur - (n_traces - 1) / 2.0) * 0.055
-            t_cur += 1
-            is_sel = bool(r["selected"])
-            col = amber if is_sel else line_palette[c_idx % len(line_palette)]
-            if not is_sel:
-                c_idx += 1
-            sx = [int(it.get("sample", idx + 1)) for idx, it in enumerate(s_outs)]
-            max_s = max(max_s, max(sx) if sx else 1)
-            sy = [outcome_map.get(it.get("outcome", "Still flipped"), 2) + off for it in s_outs]
-            lbl = f"★ {r['defense_name']}" if is_sel else r["defense_name"]
-            if is_sel:
-                ax2.step(sx, sy, where="post", color=amber, linewidth=7.5, alpha=0.22, zorder=3)
-            ax2.step(sx, sy, where="post", color=col, linewidth=2.6 if is_sel else 1.7, label=lbl, zorder=5 if is_sel else 4)
-            ax2.scatter(sx, sy, color=col, s=75 if is_sel else 26, marker="*" if is_sel else "o", zorder=6 if is_sel else 4)
+            bar_bytes = render_outcome_stacked_bar_png(
+                outcomes_df=outcomes_df,
+                attack_name=a_lbl,
+                model_name=m_lbl,
+                selected_defense=sel_def,
+            )
+            charts_out.append((
+                "Sample Outcome by Defense",
+                io.BytesIO(bar_bytes),
+                "Fig 2: Stacked sample outcome percentages (Still flipped, Recovered by defense, Not flipped) sorted by recovery rate.",
+            ))
 
-        ax2.set_yticks([0, 1, 2])
-        ax2.set_yticklabels(["Not flipped", "Recovered", "Still flipped"], fontsize=7.8)
-        ax2.set_ylim(-0.42, 2.42)
-        if max_s <= 25:
-            ax2.set_xticks(np.arange(1, max_s + 1))
-        _style_ax(ax2, "SAMPLE OUTCOME BY DEFENSE", "SAMPLE NUMBER", "OUTCOME CATEGORY")
-        ax2.legend(loc="upper right", frameon=True, facecolor=navy_bg, edgecolor=grid_col, fontsize=6.8, ncol=min(3, max(1, len(rows) + 1)))
-        fig2.tight_layout()
-        b_fig2 = io.BytesIO()
-        fig2.savefig(b_fig2, format="png", facecolor=navy_bg)
-        plt.close(fig2)
-        b_fig2.seek(0)
-        charts_out.append((
-            "Sample Outcome by Defense",
-            b_fig2,
-            "Fig 2: Per-sample defense restoration outcomes across all evaluated candidate defenses versus pre-defense baseline.",
-        ))
+            heat_bytes = render_outcome_heatmap_png(
+                outcomes_df=outcomes_df,
+                attack_name=a_lbl,
+                model_name=m_lbl,
+                n_display=100,
+                selected_defense=sel_def,
+            )
+            charts_out.append((
+                "Sample Outcome Heatmap",
+                io.BytesIO(heat_bytes),
+                "Fig 3: First 100 samples shown as a discrete 3-color outcome heatmap strip across evaluated defenses.",
+            ))
+    except Exception:
+        pass
 
     # 3. BIT-FLIP HEATMAP (Defenses on Y, Bit Position 0-7 on X)
     fig3, ax3 = plt.subplots(figsize=(9.0, max(2.8, 1.3 + 0.48 * len(rows))), dpi=180)
@@ -1303,16 +1285,17 @@ def compile_pdf_report(
             spaceBefore=3,
             spaceAfter=8,
         )
-        for _lbl, png_buf, caption in _render_cyber_analysis_charts_png(eval_rows, chart_sub):
+        for fig_idx, (_lbl, png_buf, caption) in enumerate(_render_cyber_analysis_charts_png(eval_rows, chart_sub), start=1):
             try:
                 from PIL import Image as PILImage
                 with PILImage.open(png_buf) as im_pil:
                     px_w, px_h = im_pil.size
                 png_buf.seek(0)
                 disp_w = 532.0
-                disp_h = min(230.0, disp_w * (px_h / max(1, px_w)))
+                disp_h = min(299.0, disp_w * (px_h / max(1, px_w)))
+                cap_body = caption.split(": ", 1)[1] if caption.startswith("Fig ") and ": " in caption else caption
                 img_flow = Image(png_buf, width=disp_w, height=disp_h)
-                story.append(KeepTogether([img_flow, Paragraph(f"<i>{caption}</i>", caption_style)]))
+                story.append(KeepTogether([img_flow, Paragraph(f"<i>Fig {fig_idx}: {cap_body}</i>", caption_style)]))
             except Exception:
                 continue
 

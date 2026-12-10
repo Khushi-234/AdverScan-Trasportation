@@ -138,6 +138,29 @@ class ReportWriter:
             for fmt, p in written.items():
                 print(f"   [{fmt.upper():>4}] {Path(p).name}")
 
+        # Export per-sample outcomes CSV, summary CSV/JSON, and 1920x1080 outcome charts
+        try:
+            cands = (result.hardening_results or {}).get("candidate_metrics") or []
+            if isinstance(cands, list) and cands:
+                from .outcome_charts import rows_to_outcomes_dataframe, save_outcome_artifacts
+
+                outcomes_df = rows_to_outcomes_dataframe(cands)
+                if not outcomes_df.empty:
+                    atk_label = str(attack_names[0] if attack_names else "attack")
+                    mdl_name = str((result.model_info or {}).get("model_name") or "Evaluated Model")
+                    sel_def = (result.hardening_results or {}).get("selected_defense")
+                    art_paths = save_outcome_artifacts(
+                        outcomes_df=outcomes_df,
+                        attack_name=atk_label,
+                        model_name=mdl_name,
+                        selected_defense=sel_def,
+                        output_dir=out_dir,
+                        n_display=100,
+                    )
+                    written.update(art_paths)
+        except Exception as exc:  # noqa: BLE001
+            print(f"  ⚠ ReportWriter: Failed to write outcome chart artifacts — {exc}")
+
         return written
 
     # ── Format Writers ─────────────────────────────────────────────────────────
